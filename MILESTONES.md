@@ -1,17 +1,43 @@
 Milestone 2 - 11/4
 
 Planned Idea:
-**DECIDE TMR**
 - brief description
+  - Java null pointer exception
+    - Use Case: Finding basic errors that programmers may miss
+    - What problem this will solve: Prevent programs from crashing in the case where null pointers are missed
 - planned follow up tasks/features to design
-- planned division of responsibilies
+  - Find framework that can convert Java to AST
+  - Begin integration of framework to get AST (try using it)
+  - Plan user study and execute if have time
+  - decide if modular or not modularly checking
+- planned division of responsibilies - we will work on everything together
+  - Split up work for things we're checking 
+    - if/then/else (no null checks (if x > 2), (if x == TRUE) --> pessimistic/optimistic)
+      - if x has been initialized 
+      - we don't know if x is null or not, so need to check both branches
+    - if/then/else (null conditional (if x == null))
+      - pay attention to the conditional bc we know if x is actually null or not so we can go to the correct branch
+    - aliasing
+    - while looping (bigger)
+      - clearly defined termination
+        - limit: we can only check a finite amount of loops
   - Research which framework to do
+    - Antlr with premade Java grammars
   - Design visualization (sketch)
+    - print statements
+    - comment in code where error occurs (like highlighting the actual line and showing a comment beside it)
+  - User Study Planning
+    - Branden and Paul will discuss after TA meeting on Tuesday Nov 8
 
 Progress so far and Roadmap:
+- begin implementation with AST by next week (reading week)
 - research has been done on our idea and we have decided on which idea to use
-- need to do research on which framework to do --> do by next week
-- User study by milestone 3
+- need to do research on which framework to do --> DONE
+- Plan user study by Tuesday (Nov 9)
+- Meet on Wednesday Nov 10 to discuss user study and stuff 
+- User study by Wed/Thurs (Nov 10-11)
+- Complete implementation - milestone 5
+- Video by sunday after milestone 5
 
 Research for Ideas:
 1. Visualization of how variables have changed throughout execution
@@ -48,7 +74,7 @@ Research for Ideas:
     - If a method is called on an object, can check to see if the object has that attribute that can be called by the method 
       - Figure out what is possible with the parameters vs what is being called
       
-4. Java Static Null Pointer Exception
+3. Java Static Null Pointer Exception
 - More complicated cases (What we worked on with Alex)
   - Support cases of Aliasing 
     - X = null 
