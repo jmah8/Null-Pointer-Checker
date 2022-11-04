@@ -1,3 +1,114 @@
+Milestone 2 - 11/4
+
+Planned Idea:
+**DECIDE TMR**
+- brief description
+- planned follow up tasks/features to design
+- planned division of responsibilies
+  - Research which framework to do
+  - Design visualization (sketch)
+
+Progress so far and Roadmap:
+- research has been done on our idea and we have decided on which idea to use
+- need to do research on which framework to do --> do by next week
+- User study by milestone 3
+
+Research for Ideas:
+1. Visualization of how variables have changed throughout execution
+- https://stackoverflow.com/questions/33370989/monitor-variables-of-a-running-program
+- https://stackoverflow.com/questions/33172967/is-it-possible-to-watch-variables-at-runtime
+- There doesn't seem to be a tool that monitors variables throughout execution, only debugger can do this
+- We can do this by logging variable changes then creating a visualization, such as a graph 
+- **TA Note:** address specific use case and what problems programmers would face while running, inspecting, debugging etc.
+
+2. Python Static Type Checker
+- Mypy does something similar 
+  - https://mypy.readthedocs.io/en/stable/
+  - Optional typing 
+  - Will infer type on initialization even with no annotation and throw warning if type changed after 
+  - For if conditionals seems to use first if type of variable 
+  - Handles cases like if (False) or while (False) by not checking inside of it 
+  - Has cases where some types are compatible with other similar types 
+    - int is valid whenever float and complex are expected. 
+    - float is valid whenever complex are expected. 
+    - bytearray and memoryview are valid whenever bytes are expected.
+- Can possibly choose to only accept programs that have type hints (declared types)
+  - This is only supported for python 3.6 or higher 
+  - Could be difficult to do if we choose to do it without declared types 
+- Can simplify each case to 3 options:
+  1. Types match
+  2. Types do not match
+  3. Not sure/not able to determine if types match
+- **TA’s research:** instead of inferring precise type, check what type CAN the variable have 
+  - Ex. var is param of function → what types can be passed to the function 
+  - NUMBA 
+  - Problems: if program is fully typed or has a lot of type hints, inferring the rest of the types doesn’t make a lot of sense bc existing work already does this 
+    - Rarely encounter programs with such detailed typing 
+      - So inferring types based on how it is used is better 
+    - If a method is called on an object, can check to see if the object has that attribute that can be called by the method 
+      - Figure out what is possible with the parameters vs what is being called
+      
+4. Java Static Null Pointer Exception
+- More complicated cases (What we worked on with Alex)
+  - Support cases of Aliasing 
+    - X = null 
+    - Y = null 
+    - X = y 
+    - Y = 2 
+    - Then x should also be equal to 2 and not null
+  - Non-immediate initialization
+    - If an integer is declared, it’s implicitly assigned null 
+    - If it’s initialized in a function call later on, how do we plan to handle these cases? 
+      - Answer: we could follow the flow of the program and check to see that any dereferenced variable has been initialized first 
+      - But this could get complicated. What if there’s many function calls and loops that make it hard to predict precisely if the variable ends up being initialized or not? 
+        - Will be a design choice and have to consider trade-offs 
+          - Allow more false-negatives or more false-positives 
+          - Give up precision and just provide approximations 
+            - “X might lead to a null pointer exception” vs “X will lead to a null pointer exception”
+- Special cases like if then else with (x==null)
+  - We can evaluate these with our prior knowledge of if x has been initialized or not 
+  - So instead of pessimistic vs optimistic, we can choose the route that’s most likely to happen according to the state that we record (if x is null or not)
+- Suggestions:
+  - Try writing programs that are interesting that our analysis will find difficulty being precise, is wrong, or is useful
+- Run from main or by itself?
+  - Modular or everything together?
+  - Running the code in the order it’s written will pose challenges like “what if function calls and loops get too complicated? Being exactly precise about whether or not a variable is initialized will become near impossible, which will lead to further unknowns down the line”
+    - We can be less precise here 
+    - In any situation, we know x is null, not null, or we don’t know what it is 
+      - In the case we don’t know, we just provide less information (“X might lead to a null pointer exception”)
+    - Running it modularly (every piece of code on it’s own)
+      - Will lead to less precise approximations
+        - Ex. evaluating a function on it’s own, we’ll never know if the argument passed in is null or not (unglike evaluating the code in the order it’s written, since we know what’s being passed in and how the function is being called)
+          - So we can do things like 
+            - This function will/will not create a null ptr exception if the argument is null/not bully
+            - So if we assume that arguments are not null and evaluate according to that
+              - May lead to false negatives
+              - Arguments passed in might be null
+            - If we assume arguments are always null
+              - May lead to false positives
+              - Then pretty much every method that dereferences its arguments will create a null ptr exception
+- These are the design choices we’ll have to make 
+- **TA:** alias analyzing is very complicated 
+  - Narrow down the scope
+  - How will we visualize the result
+    - No significant visualization → print statements
+    - Recommend to do visualization because most groups will probably be doing it
+  - Problem -> TA can’t really help with this
+  - Idea and complexity is reasonable
+
+
+**TA Notes:**
+- All our project ideas satisfy the requirements
+- Write a detailed plan for milestone check in
+- Visualization - Support good user navigation and draw prototypes so user can use project in intuitive way
+  - For next checkin
+- Write down:
+  - What problems for programmers will this solve
+  - What will the tool do exactly
+  - Make a time schedule
+  
+---
+
 Milestone 1 - 10/28
 
 Ideas:
