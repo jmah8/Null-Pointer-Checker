@@ -1,3 +1,64 @@
+Milestone 3 - 11/14
+
+- Mockup of how your project is planned to operate (as used for your first user study). Include any sketches/examples/scenarios.
+  - Injecting analysis code into source code
+  - We will be evaluating each method independently
+    - Assume any parameters passed in  are NOT null
+    - Keep a map of initialized variables?
+     - TA: research how other tools do it, see how other people do it so we are aware of what already exists
+      - Try to see what other tools do well/not well and improve on those
+ - Notes about first user study results.
+  - CPSC student - a few
+  - How do we design it
+    - Do we ask them to introduce null pointers or just write normal code and use the analyzer?
+    - Should we ask what kind of null pointers they want us to identify
+    - How many should we do
+     - TA: present to the user the target and rational/use cases
+      - What value this tool has to developers
+      - Mockup of visualizations
+      - Present example of code, and let user modify the code and use the tool
+        - Have them observe if there’s things that were missed, or random errors that were caught
+        - Get comments of what they would like changed/stay the same, and also the visualization, whether it is good/bad
+ - Any changes to original design.
+   - Evaluating each method independently (modular) while assuming parameters are not null
+ - Progress against the timeline planned for your team, including the specific goals you defined (as part of Milestone 2) for Milestone 3; any revisions to future Milestone goals.
+   - TA: have existing work researched ASAP (can try to run these tools to see how they work)
+     - Very detailed understanding of approaches and libraries they use for the static analysis, basic methodologies ASAP
+       - See if these libraries can help us with our project
+     - Begin implementation by next week
+   - Get ANTLR working and test it out - get done PRIOR to milestone 3
+     - TA: if we need AST, can use ANTLR, but maybe we don’t need it
+   - Likely same as milestone 2 planned  timeline → will discuss after user study
+
+TA: in worst case we can modify existing code in case our analysis does not work
+
+Tasks - do some prior to Nov 13 (or prior to TA check in):
+ - Hand in milestone 3 - Paul
+ - Finish up user study: https://docs.google.com/document/d/1LHNoKSJPCl_8EI3LUWDAIM5uIBaMYxJ763LIWe8CtdU/edit?usp=sharing
+   - Aliasing - Paul + Branden
+   - Looping - Paul + Branden
+   - Ask 2 people (kris + paul)
+ - ANTLR + Java grammar → try using the framework to parse to AST
+   - Jonathan :)
+ - Research existing null pointer exception tools
+   - See what approaches and libraries they use
+     - We can use those libraries too
+     - https://findbugs.sourceforge.net/demo.html
+     - https://marketplace.eclipse.org/content/findnpe
+   - Visualization research
+     - VS Code recommendations
+       - https://code.visualstudio.com/docs/editor/intellisense
+         - Instructions on how to customize when suggestions show up, but not WHAT suggestions
+       - https://github.com/microsoft/vscode-extension-samples/tree/main/completions-sample/src
+         - Example of extension that suggests autocomplete, but this isn’t really what we want
+       - https://code.visualstudio.com/docs/editor/userdefinedsnippets
+         - VS code snippets
+         - Can utilize this to popup suggestions?
+     - Kris
+
+
+---
+
 Milestone 2 - 11/4
 
 Planned Idea:
