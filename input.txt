@@ -1,0 +1,12 @@
+public class Main {
+    public static void main(String[] args) {
+        int a = 1;
+        int b;
+        if (a == 2) {
+            b = 3;
+        } else {
+            b = 4;
+        }
+        System.out.println(b);
+    }
+}
