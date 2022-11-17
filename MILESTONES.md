@@ -1,3 +1,67 @@
+Milestone 4 Nov 18
+- Status of implementation so far.
+  - Strategy discussed
+    - Maps of classes, concrete classes, variables, fields
+  - Strategy:
+      First Run:
+      1. Visit every class in ANTLR hierarchy
+      2. Visit all fields and constructors
+         - Populate objectDefaultMap  map with default values (in constructor)
+           - Map <String (class name), Map  <String, String> (field name -> field value)>
+             - field value = “Null” || “Not Null” || “Class Name” 
+           - We never update objectDefautMap again
+      Second Run:
+      3. Visit every class again 
+         - Copy parameters into objectMap 
+           - Assume parameters are not null 
+             - If param is an object, copy value from objectDefaultMap 
+         - Look up default field values for current class
+         - Clone objectDefaultMap.get(“className”) map to objectMap
+           - Map<String (varName), Map<String, String>>
+             - Map<String, String> = objectDefaultMap.get(“className”)
+           - Update the Map<String, String> to keep track of any newly initialized/modified  field value modification
+         - objectMap gets nulled each time we finish evaluating a method
+      4. As we analyze the methods (top down), append any errors to a string builder as they happen
+      5. Returns method ASTs
+      6. Return to method that was iterating the classes
+         - Instantiate class AST using returned method ASTs (?)
+
+- Plans for final user study.
+  - Repeat user study with proper implementation and visualization and other CPSC students
+- Planned timeline for the remaining days.
+  - Finish MOST of implementation by milestone 4
+- Progress against the timeline planned for your team, including the specific goals you defined (originally as part of Milestone 2) for Milestone 4; any revisions to Milestone 5 goals.
+  - begin implementation with AST by next week (reading week) - Started → plan to finish most by milestone 4
+  - research has been done on our idea and we have decided on which idea to use - DONE
+  - need to do research on which framework to do --> DONE
+  - Plan user study by Tuesday (Nov 9) - DONE
+  - Meet on Wednesday Nov 10 to discuss user study and stuff - DONE
+  - User study by Wed/Thurs (Nov 10-11) - DONE
+    - Comments:
+      - Include line number
+      - Include File name
+      - Better formatting → HTML code block with coloring (if have time)
+      - Highlight lines that cause issues
+      - Text file output
+  - Complete implementation - milestone 5 - Started - plan to finish mostly by milestone 4 
+  - Video by sunday after milestone 5
+  - Visualization + Evaluator Nodes - Kris
+  - Parser 
+    - First Run - Branden
+    - Second Run - pair program - Tentative Saturday Nov 19 1-2 ish
+    
+TA Comments:
+  - Should analyze the control flow graph 
+    - Different from AST 
+    - Nodes are basic blocks and can have a lot of children, such as when we encounter an if/else or switch case, node can have a lot of children 
+      - Knows what paths to take in the future Using AST is uncommon but maybe it is possible
+  - How will we handle the case where value of variable depends on external input (user input)
+    - Otherwise we only know the values that are constants ??????? 
+  - Record dependencies
+
+
+---
+
 Milestone 3 - 11/14
 
 - Mockup of how your project is planned to operate (as used for your first user study). Include any sketches/examples/scenarios.
