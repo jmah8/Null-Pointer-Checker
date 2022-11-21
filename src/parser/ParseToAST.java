@@ -62,6 +62,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
         }
 
         return classDeclarations;
+
     }
 
 
@@ -130,31 +131,34 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
         List<JavaParser.MemberDeclarationContext> memberDeclarations =  new ArrayList<>();
 
         for(JavaParser.ClassBodyDeclarationContext classBodyDeclaration : classBodyDeclarations){
+
             memberDeclarations.add(classBodyDeclaration.memberDeclaration());
+
         }
 
-        parseMemberDeclarations(memberDeclarations, className);
+        if (firstOrSecondRun) {
+
+            parseFieldDeclarations(memberDeclarations, className);
+
+        } else {
+
+            convertClassNamesToHashMap(className);
+//            parseConstructorDeclarations(memberDeclarations, className);
+
+        }
     }
 
-    private void parseMemberDeclarations(List<JavaParser.MemberDeclarationContext> ctx, String className){
+    private void parseFieldDeclarations(List<JavaParser.MemberDeclarationContext> ctx, String className){
 
         List<JavaParser.FieldDeclarationContext> fieldDeclarations = new ArrayList<>();
-
-        //TODO: note that we're essentially restricting overloaded constructors as we only really expect 1 default state per class
-        List<JavaParser.ConstructorDeclarationContext> constructorDeclarations = new ArrayList<>();
 
         for(JavaParser.MemberDeclarationContext memberDeclaration : ctx){
 
             JavaParser.FieldDeclarationContext fieldDeclaration = memberDeclaration.fieldDeclaration();
-            JavaParser.ConstructorDeclarationContext constructorDeclaration = memberDeclaration.constructorDeclaration();
 
             if (fieldDeclaration != null){
 
                 fieldDeclarations.add(fieldDeclaration);
-
-            } else if (constructorDeclaration != null){
-
-                constructorDeclarations.add(constructorDeclaration);
 
             } else {
                 // do nothing - cause it isn't a field declaration
@@ -163,7 +167,9 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
         }
 
         for(JavaParser.FieldDeclarationContext fieldDeclaration : fieldDeclarations){
+
             populateClassDefaultFieldsValues(fieldDeclaration, className);
+
         }
     }
 
