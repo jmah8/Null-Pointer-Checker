@@ -24,6 +24,8 @@ public class Main {
 
         ParseToAST visitor = new ParseToAST();
         System.out.println("Done visiting");
-        Node compilationUnit =  visitor.visitCompilationUnit((parser.compilationUnit()));
+        CompilationUnit compilationUnit =  visitor.visitCompilationUnit((parser.compilationUnit()));
+
+        int x =2;
     }
 }

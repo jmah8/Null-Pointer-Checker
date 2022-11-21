@@ -1,11 +1,15 @@
 public class PrimaryClass {
 
-    int a = 1;
-    int b;
+    int a;
+    ArrayList<String> g = new ArrayList<>();
+    int b = a;
     SomeClass c = new SomeClass();
+    SomeClass d = c;
 
-    public PrimaryClass(){
-        a = null;
+
+    public PrimaryClass(SomeClass someclass, int f){
+        c = someClass
+        a = f;
     }
 }
 
@@ -13,12 +17,28 @@ public class SomeClass {
 
     int c;
     int d;
-    PrimaryClass e;
+    AnotherClass e = new AnotherClass();
 
-    public SomeClass(int x, int y){
-        int f = 1;
-        c = x;
-        d = y;
-        e = new PrimaryClass();
+    public SomeClass(){
+
+    }
+}
+
+public class AnotherClass {
+    String x;
+
+    FourthClass fourth = new FourthClass();
+
+    public AnotherClass(){
+
+    }
+}
+
+public class FourthClass {
+
+    String y;
+
+    public FourthClass(){
+
     }
 }
