@@ -7,13 +7,12 @@ import org.antlr.v4.runtime.tree.TerminalNode;
 
 import java.util.*;
 
-public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
+public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
 
     // details the values that class fields have at the moment of instantiation
     // Hashmap<ClassName, HashMap<Set<FieldNames>>, (FieldValue)>>
-    // Field value is either "null", "non-null" or a HashMap containing its fieldValues
-    //                                               HashMap<Set<String>, String>
-    private HashMap<String, HashMap<Set<String>, Object>> classDefaultValueMap = new HashMap<>();
+    // Field value is either "null", "non-null" or a className
+    private HashMap<String, HashMap<Set<String>, String>> classDefaultValueMap = new HashMap<>();
 
     //object map: maps a set of varName (for aliasing) to a map of field/values (similar to concrete map but this maps the CURRENT values vs. default values) (use a fresh one PER method)
     // it's an object because an object's fields can be either a primitive or an object (which means it has to be a HashMap as we need to keep track of its values as well)
@@ -40,7 +39,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
 
         secondRun(classDeclarations);
 
-        int x =2;
+        int x = 2;
 
     }
 
@@ -128,7 +127,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
         // we won't worry about method declarations in the first run
 
         List<JavaParser.ClassBodyDeclarationContext> classBodyDeclarations = ctx.classBodyDeclaration();
-        List<JavaParser.MemberDeclarationContext> memberDeclarations =  new ArrayList<>();
+        List<JavaParser.MemberDeclarationContext> memberDeclarations = new ArrayList<>();
 
         for(JavaParser.ClassBodyDeclarationContext classBodyDeclaration : classBodyDeclarations){
 
@@ -142,8 +141,8 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
 
         } else {
 
-            convertClassNamesToHashMap(className);
-//            parseConstructorDeclarations(memberDeclarations, className);
+            parseConstructorDeclarations(memberDeclarations, className);
+            //            convertClassNamesToHashMap(className);
 
         }
     }
@@ -152,7 +151,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
 
         List<JavaParser.FieldDeclarationContext> fieldDeclarations = new ArrayList<>();
 
-        for(JavaParser.MemberDeclarationContext memberDeclaration : ctx){
+        for (JavaParser.MemberDeclarationContext memberDeclaration : ctx) {
 
             JavaParser.FieldDeclarationContext fieldDeclaration = memberDeclaration.fieldDeclaration();
 
@@ -223,31 +222,31 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
 //        }
     }
 
-//    private void parseConstructorDeclarations(List<JavaParser.MemberDeclarationContext> ctx, String className){
-//
-//        //TODO: note that we're essentially restricting overloaded constructors as we only really expect 1 default state per class
-//        List<JavaParser.ConstructorDeclarationContext> constructorDeclarations = new ArrayList<>();
-//
-//        for(JavaParser.MemberDeclarationContext memberDeclaration : ctx){
-//
-//            JavaParser.ConstructorDeclarationContext constructorDeclaration = memberDeclaration.constructorDeclaration();
-//
-//            if (constructorDeclaration != null){
-//
-//                constructorDeclarations.add(constructorDeclaration);
-//
-//            } else {
-//                // do nothing - cause it isn't a constructor
-//            }
-//
-//        }
-//
-//        for(JavaParser.ConstructorDeclarationContext constructorDeclaration : constructorDeclarations){
-//
-//            populateClassDefaultConstructorValues(constructorDeclaration, className);
-//
-//        }
-//    }
+    private void parseConstructorDeclarations(List<JavaParser.MemberDeclarationContext> ctx, String className) {
+
+        //TODO: note that we're essentially restricting overloaded constructors as we only really expect 1 default state per class
+        List<JavaParser.ConstructorDeclarationContext> constructorDeclarations = new ArrayList<>();
+
+        for (JavaParser.MemberDeclarationContext memberDeclaration : ctx) {
+
+            JavaParser.ConstructorDeclarationContext constructorDeclaration = memberDeclaration.constructorDeclaration();
+
+            if (constructorDeclaration != null) {
+
+                constructorDeclarations.add(constructorDeclaration);
+
+            } else {
+                // do nothing - cause it isn't a constructor
+            }
+
+        }
+
+        for (JavaParser.ConstructorDeclarationContext constructorDeclaration : constructorDeclarations) {
+
+            populateClassDefaultConstructorValues(constructorDeclaration, className);
+
+        }
+    }
 
     // Goes through all a field of the class and populates the ClassDefaultValueMap
     private void populateClassDefaultFieldsValues (JavaParser.FieldDeclarationContext ctx, String className){
@@ -353,40 +352,41 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
         // if we haven't seen b before both in the fields or the parameters, we'll just set a to null as the default state for now
         // TODO: might need to revisit this
 
-        HashMap<Set<String>, Object> fieldValues = classDefaultValueMap.get(className);
+//        HashMap<Set<String>, String> fieldNameToFieldValue = classDefaultValueMap.get(className);
 
         String identifierName = identifier.getText();
 
-        Set<Set<String>> keySets = fieldValues.keySet();
-        Set<String> keySet = new HashSet<>();
+        handleAssignment(className, fieldName, identifierName, new HashMap<>());
 
-        for(Set<String> ks : keySets){
-
-            if (ks.contains(identifierName)) {
-                keySet = ks;
-                break;
-            }
-        }
-
-        // At this point during the first run, all object values are strings - we haven't converted className strings into
-        // <field,value> HashMaps yet
-
-        if (fieldValues.containsKey(keySet)){
-            Object ksValue = fieldValues.get(keySet);
-
-            // it is a primitive, so create a new entry with the new variable with the value of what it was assigned
-            if (ksValue == "null" || ksValue == "non-null") {
-                // look up value for what it points to
-                fieldValues.put(new HashSet<>(Arrays.asList(fieldName)), ksValue);
-            } else {
-                // it is object, means the value was a className -> so we add our variable to the set
-                keySet.add(fieldName);
-            }
-
-        } else {
-            //TODO: in this case, we're setting a variable equal to a variable we haven't seen before, so we should log a NPE
-        }
-
+//        Set<Set<String>> keySets = fieldNameToFieldValue.keySet();
+//        Set<String> keySet = new HashSet<>();
+//
+//        for(Set<String> ks : keySets) {
+//
+//            if (ks.contains(identifierName)) {
+//                keySet = ks;
+//                break;
+//            }
+//        }
+//
+//        // At this point during the first run, all object values are strings - we haven't converted className strings into
+//        // <field,value> HashMaps yet
+//
+//        if (fieldNameToFieldValue.containsKey(keySet)) {
+//            String ksValue = fieldNameToFieldValue.get(keySet);
+//
+//            // it is a primitive, so create a new entry with the new variable with the value of what it was assigned
+//            if (ksValue == "null" || ksValue == "non-null") {
+//                // look up value for what it points to
+//                fieldNameToFieldValue.put(Set.of(fieldName), ksValue);
+//            } else {
+//                // it is object, means the value was a className -> so we add our variable to the set
+//                keySet.add(fieldName);
+//            }
+//
+//        } else {
+//            //TODO: in this case, we're setting a variable equal to a variable we haven't seen before, so we should log a NPE
+//        }
 
 
     }
@@ -394,11 +394,11 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
     // Checks whether an expression is initalializing a primary (primitive) or creator (object)
     private ExpressionType isExpressionPrimaryOrCreator(JavaParser.ExpressionContext expression){
 
-            // variables or primitives
-            JavaParser.PrimaryContext primary = expression.primary();
+        // variables or primitives
+        JavaParser.PrimaryContext primary = expression.primary();
 
-            // new objects
-            JavaParser.CreatorContext creator = expression.creator();
+        // new objects
+        JavaParser.CreatorContext creator = expression.creator();
 
             if (primary != null){
                 return ExpressionType.PRIMARY;
@@ -406,75 +406,68 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
                 return ExpressionType.CREATOR;
             }
 
-            return ExpressionType.OTHER;
+        return ExpressionType.OTHER;
     }
 
-//    // Goes through the constructor of the class and populates the ClassDefaultValueMap
-//    private void populateClassDefaultConstructorValues(JavaParser.ConstructorDeclarationContext ctx, String className){
-//        //TODO: we consider parameters ONLY as possible things to assign to existing fields, we don't care about typechecking
-//        // Therefore, we both assume the parameters are NON-NULL and also that any assignments are of the correct type
-//        // Fortunately, some typechecking errors will actually be caught by us in the second run. Ex. if a primitive is assigned to an object variable
-//        // and the code later does something like x.y, our objectMap will realize that x's value doesn't lead to
-//        // an object (another entry in the ClassDefaultValueMap) when we look for what y is but rather is just "null" or "non-null", in those cases we can
-//        // determine that an error is likely to happen
-//
-//        HashMap<String, String> parameterNamesToType = getParametersForConstructor(ctx.formalParameters());
-//
-//        //Any variable that is NOT declared by the fields already inside the constructor will be ignored as they aren't part of an
-//        // objects default state. Those variables will be checked for in our second run as well.
-//
-//        // Additionally, anything that's declared inside a method will be listed as a "localVariableDeclaration" under blockStatement
-//        // Whereas assignments to fields will show up as a "statement"
-//
-//        JavaParser.BlockContext block = ctx.block();
-//        List<JavaParser.BlockStatementContext> blockStatements = block.blockStatement();
-//
-//        for(JavaParser.BlockStatementContext blockStatement : blockStatements){
-//
-//            JavaParser.StatementContext statement = blockStatement.statement();
-//
-//            // As mentioned before, things like declaration + assignment will not be found as a statement
-//            if (statement != null){
-//                List<JavaParser.ExpressionContext> expressions = statement.expression();
-//
-//                //TODO: AFAIK statements only have 1 expressions, but this might not always be true
-//                for(JavaParser.ExpressionContext expression : expressions){
-//
-//                    // Might be a redundant check
-//                    TerminalNode checkAssign = expression.ASSIGN();
-//
-//                    String equalsSign = "=";
-//
-//                    // This means that it's an assignment expression and there will be two child expressions
-//                    // one that specifies the variable before the equals and one after
-//                    // Ex. x = 2;
-//                    if (checkAssign != null && equalsSign.equals(checkAssign.getText())){
-//
-//                        List<JavaParser.ExpressionContext> childExpressions = expression.expression();
-//
-//                        // Ensure that there's only 2 children
-//                        if (childExpressions.size() == 2){
-//                            String variableName = getVariableNameFromExpression(childExpressions.get(0));
-//                            String assignment = getAssignedValueFromExpression(childExpressions.get(1), parameterNamesToType, className);
-//
-//
-//
-//                            HashMap<Set<String>, Object> defaultFieldValuesForClass = classDefaultValueMap.get(className);
-//
-//                            if (defaultFieldValuesForClass.containsKey(variableName)){
-//                                classDefaultValueMap.get(className).put(variableName, assignment);
-//                            } else {
-//                                System.out.println("variable " + variableName + " tried to be initialized before it's been declared");
-//                            }
-//                        }
-//                    }
-//
-//                }
-//            }
-//
-//        }
-//
-//    }
+    // Goes through the constructor of the class and populates the ClassDefaultValueMap
+    private void populateClassDefaultConstructorValues(JavaParser.ConstructorDeclarationContext ctx, String className) {
+        //TODO: we consider parameters ONLY as possible things to assign to existing fields, we don't care about typechecking
+        // Therefore, we both assume the parameters are NON-NULL and also that any assignments are of the correct type
+        // Fortunately, some typechecking errors will actually be caught by us in the second run. Ex. if a primitive is assigned to an object variable
+        // and the code later does something like x.y, our objectMap will realize that x's value doesn't lead to
+        // an object (another entry in the ClassDefaultValueMap) when we look for what y is but rather is just "null" or "non-null", in those cases we can
+        // determine that an error is likely to happen
+
+        HashMap<String, String> parameterNamesToType = getParametersForConstructor(ctx.formalParameters());
+
+        //Any variable that is NOT declared by the fields already inside the constructor will be ignored as they aren't part of an
+        // objects default state. Those variables will be checked for in our second run as well.
+
+        // Additionally, anything that's declared inside a method will be listed as a "localVariableDeclaration" under blockStatement
+        // Whereas assignments to fields will show up as a "statement"
+
+        JavaParser.BlockContext block = ctx.block();
+        List<JavaParser.BlockStatementContext> blockStatements = block.blockStatement();
+
+        for (JavaParser.BlockStatementContext blockStatement : blockStatements) {
+
+            JavaParser.StatementContext statement = blockStatement.statement();
+
+            // As mentioned before, things like declaration + assignment (local var decl) will not be found as a statement
+            if (statement != null) {
+                List<JavaParser.ExpressionContext> expressions = statement.expression();
+
+                //TODO: AFAIK statements only have 1 expressions, but this might not always be true
+                for (JavaParser.ExpressionContext expression : expressions) {
+
+                    // Might be a redundant check
+                    TerminalNode checkAssign = expression.ASSIGN();
+
+                    String equalsSign = "=";
+
+                    // This means that it's an assignment expression and there will be two child expressions
+                    // one that specifies the variable before the equals and one after
+                    // Ex. x = 2;
+                    if (checkAssign != null && equalsSign.equals(checkAssign.getText())) {
+
+                        List<JavaParser.ExpressionContext> childExpressions = expression.expression();
+
+                        // Ensure that there's only 2 children
+                        if (childExpressions.size() == 2) {
+                            String variableName = getVariableNameFromExpression(childExpressions.get(0));
+                            String assignment = getAssignmentNameFromExpression(childExpressions.get(1), parameterNamesToType, className);
+
+                            handleAssignment(className, variableName, assignment, parameterNamesToType);
+
+                        }
+                    }
+
+                }
+            }
+
+        }
+
+    }
 
     // Returns a Map of the varNames of parameters passed into a constructor mapped to their value
     // if it's an object, value will be the className
@@ -526,83 +519,349 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit>{
         return primary.identifier().getText();
     }
 
-    // Returns a string of either "null", "non-null", or a className if it's an object
-//    public String getAssignedValueFromExpression(JavaParser.ExpressionContext expression, HashMap<String,String> constructorParameters, String className){
-//
-//        if (expression != null){
-//
-//            // variables or primitives
-//            JavaParser.PrimaryContext primary = expression.primary();
-//
-//            // new objects
-//            JavaParser.CreatorContext creator = expression.creator();
-//
-//            if (primary != null){
-//
-//                // if we're assigning a literal Ex. 1
-//                JavaParser.LiteralContext literal = primary.literal();
-//
-//                // if we're assigning another variable Ex. a variable x that's been passed in to the constructor
-//                JavaParser.IdentifierContext identifier = primary.identifier();
-//
-//                if (literal != null){
-//                    // if the NULL_LITERAL() is null, it means the assigned value was NOT null
-//                    if (literal.NULL_LITERAL() == null){
-//                        return "non-null";
-//                    } else {
-//                        return "null";
-//                    }
-//                } else if (identifier != null){
-//                    // Ex. a = b
-//                    // here, we check that we've seen b before
-//                    // if we haven't seen b before both in the fields or the parameters, we'll just set a to null as the default state for now
-//                    // TODO: might need to revisit this
-//
-//                    HashMap<Set<String>, Object> classValuesSoFar = classDefaultValueMap.get(className);
-//
-//                    String identifierName = identifier.getText();
-//
-//                    Set<Set<String>> keySets = classValuesSoFar.keySet();
-//
-//                    for(Set<String> ks : keySets){
-//
-//                        if (ks.contains(identifierName)) {
-//                            ks.add(varName);
-//                        }
-//
-//                    }
-//                    // we importantly check parameters first in case a parameter name matches a current field name
-//                    // if we checked the other way around, we'd be setting the field's value to what it currently is
-//                    if (constructorParameters.containsKey(identifierName)) {
-//
-//                        // if it's in the parameter list, we use whatever type/value the parameter is
-//                        // if it's an object, the parameter map will hold it's className
-//                        // if it's a primitive, the parameter map will hold "non-null";
-//                        return constructorParameters.get(identifierName);
-//
-//                    } else if (classValuesSoFar.containsKey(identifierName)){
-//
-//                        // if we've seen it before, then return the value it has
-//                        return classValuesSoFar.get(identifierName);
-//
-//                    }else {
-//
-//                        // if it's neither been seen before nor passed in, then we return null
-//                        return "null";
-//                    }
-//
-//                }
-//
-//
-//            } else if (creator != null){
-//
-//                String instantiatedClassName = creator.createdName().identifier().get(0).getText();
-//                return instantiatedClassName;
-//            }
-//
-//        }
-//        return null;
-//    }
+    // Parameters:
+    // expression: is the second half of the assignment expression
+    // constructorParameters: HashMap of parameters passed in
+    // className: name of the class for which we're modifying the fields
+    // Returns the assignment name based on an expression (either "null" "non-null" or a className or identifierName)
+    public String getAssignmentNameFromExpression(JavaParser.ExpressionContext expression, HashMap<String, String> parameters, String className) {
+
+        if (expression != null) {
+
+            // variables or primitives
+            JavaParser.PrimaryContext primary = expression.primary();
+
+            // new objects
+            JavaParser.CreatorContext creator = expression.creator();
+
+            if (primary != null) {
+
+                // if we're assigning a literal Ex. 1
+                JavaParser.LiteralContext literal = primary.literal();
+
+                // if we're assigning another variable Ex. a variable x that's been passed in to the constructor
+                JavaParser.IdentifierContext identifier = primary.identifier();
+
+                if (literal != null) {
+                    // if the NULL_LITERAL() is null, it means the assigned value was NOT null
+                    if (literal.NULL_LITERAL() == null) {
+                        return "non-null";
+                    } else {
+                        return "null";
+                    }
+                } else if (identifier != null) {
+                    // Ex. a = b
+                    // here, we check that we've seen b before
+                    // if we haven't seen b before both in the fields or the parameters, we'll just set a to null as the default state for now
+                    // TODO: might need to revisit this
+
+                    HashMap<Set<String>, String> fieldNameToFieldValue = classDefaultValueMap.get(className);
+
+                    String identifierName = identifier.getText();
+
+
+                    // we importantly check parameters first in case a parameter name matches a current field name
+                    // if we checked the other way around, we'd be setting the field's value to what it currently is
+                    if (parameters.containsKey(identifierName)) {
+
+                        // if it's in the parameter list, we use whatever type/value the parameter is
+                        // if it's an object, the parameter map will hold it's className
+                        // if it's a primitive, the parameter map will hold "non-null";
+                        return parameters.get(identifierName);
+
+                    } else if (isAssignmentInFields(fieldNameToFieldValue, identifierName)) {
+
+                        // check if we've seen it before, then return the value it has if we have
+                        Set<Set<String>> keySets = fieldNameToFieldValue.keySet();
+
+
+                        for (Set<String> ks : keySets) {
+
+                            if (ks.contains(identifierName)) {
+
+                                String fieldValue = fieldNameToFieldValue.get(ks);
+
+                                // if it's a primitive, return the value of it
+                                if (fieldValue == "null" || fieldValue == "non-null") {
+
+                                    return fieldValue;
+
+                                } else {
+
+                                    // if it's an object, we have to return the identifier name so we can add our variable to the same set
+                                    return identifierName;
+
+                                }
+                            }
+                        }
+
+                    } else {
+
+                        // if it's neither been seen before nor passed in, then we return null
+                        return "null";
+                    }
+
+                }
+
+
+            } else if (creator != null) {
+
+                String instantiatedClassName = creator.createdName().identifier().get(0).getText();
+                return instantiatedClassName;
+            }
+
+        }
+        return null;
+    }
+
+    // Checks if assignment identifier is a field we've seen before
+    public boolean isAssignmentInFields(HashMap<Set<String>, String> fieldNamesToFieldValues, String assignmentName) {
+
+        for (Set<String> fieldNames : fieldNamesToFieldValues.keySet()) {
+            if (fieldNames.contains(assignmentName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Handles the modification of a class's fieldValue Map depending on assignments
+    public void handleAssignment(String className, String fieldName, String assignmentValue, HashMap<String, String> parameterNamesToTypes) {
+
+        HashMap<Set<String>, String> fieldNameToFieldValues = classDefaultValueMap.get(className);
+
+        // there's a set containing the variable on the left side
+        if (isAssignmentInFields(fieldNameToFieldValues, fieldName)) {
+
+            Set<String> foundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, fieldName);
+            String fieldValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, fieldName);
+            String assignmentValuesValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, assignmentValue);
+
+            if (fieldValue == "null" || fieldValue == "non-null") {
+
+                reassignToPrimitiveBasedOnAliasing(fieldNameToFieldValues, foundSet, className, fieldName, assignmentValue);
+
+            } else {
+
+                // if we're assigning it to an existing field that's pointing to an object
+                // Primary d = new Primary();
+                // e = d;
+                if (!classDefaultValueMap.containsKey(assignmentValue)) {
+                    // figure out if assigned variable is primitive or not
+                    // if so, look up value for assigned variable and assign that to the current variable
+                    // if not (assigned variable is an object), add current variable to the set that contains the assigned variable
+
+                    // checking if the assignment is to a field
+                    if (isAssignmentInFields(fieldNameToFieldValues, assignmentValue)) {
+
+                        if (assignmentValuesValue == "null" || assignmentValuesValue == "non-null") { // assigned variable is primitive
+
+                            reassignToPrimitiveBasedOnAliasing(fieldNameToFieldValues, foundSet, className, fieldName, assignmentValue);
+
+                        } else {
+                            // assigned variable is an object
+
+                            if (foundSet.size() == 1) {
+
+                                // a single aliasing object or primitive is being assigned to an aliasing object
+                                // remove the existing entry for e and add it to the set that it now points to
+                                updateHashSetAddAliasPreviouslyPrimitive(fieldNameToFieldValues, fieldName, assignmentValue);
+
+                            } else {
+
+                                // an aliasing object is assigned to another aliasing object
+                                // remove e from the set that it was in before and add it to the set that it now points to
+                                updateHashSetUpdateAlias(fieldNameToFieldValues, fieldName, assignmentValue);
+
+                            }
+                        }
+                    } else {
+
+                        // when assigning a previously aliasing object variable to null
+                        reassignToPrimitiveBasedOnAliasing(fieldNameToFieldValues, foundSet, className, fieldName, assignmentValue);
+
+                    }
+
+                } else {
+                    // this is the case where an existing variable is assigned a new class
+                    reassignToPrimitiveBasedOnAliasing(fieldNameToFieldValues, foundSet, className, fieldName, assignmentValue);
+                }
+            }
+        } else { // assigning to a new variable/field that did not have a previously assigned value
+
+            // assigning a new field to a primitive
+            if (assignmentValue == "null" || assignmentValue == "non-null") {
+
+                classDefaultValueMap.get(className).put(Set.of(fieldName), assignmentValue);
+
+            } else {
+                // Assigning to a new class object or an existing field
+
+                // assigning a new field to an existing field
+                if (isAssignmentInFields(fieldNameToFieldValues, assignmentValue)) {
+
+                    // check if assignmentValuesValue is primitive or className
+                    String assignmentValuesValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, assignmentValue);
+
+                    if (assignmentValuesValue == "null" || assignmentValuesValue == "non-null") {
+
+                        classDefaultValueMap.get(className).put(Set.of(fieldName), assignmentValuesValue);
+
+                    } else {
+
+                        updateHashSetAddAliasNotYetAssigned(fieldNameToFieldValues, fieldName, assignmentValue);
+
+                    }
+
+                } else {
+
+                    // case where we're initializing a new field as a new class object
+                    classDefaultValueMap.get(className).put(Set.of(fieldName), assignmentValue);
+
+                }
+
+            }
+
+        }
+    }
+
+    private void reassignToPrimitiveBasedOnAliasing(HashMap<Set<String>, String> fieldNameToFieldValues, Set<String> foundSet, String className, String fieldName, String assignmentValue) {
+        if (foundSet.size() == 1) {
+
+            classDefaultValueMap.get(className).put(foundSet, assignmentValue);
+
+        } else {
+
+            // if the variable is aliasing
+            // remove e from the set that it was in before and add it to its own set with assignedValue as value
+            updateHashSetRemoveAlias(fieldNameToFieldValues, fieldName, assignmentValue);
+
+        }
+    }
+
+    // Case for when an aliasing variable is assigned to null
+    // remove fieldName from the set it is currently in and then:
+    //   - add back the removed entry but with the fieldName no longer in the set
+    //   - add a new entry for the fieldName that was just removed where it has its own set
+    private void updateHashSetRemoveAlias(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String newValue) {
+
+        // the current set (the key) and its value
+        Set<String> foundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, variableName);
+        String foundSetValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, variableName);
+
+        // make a copy of the original set as a mutable set and remove the variable
+        Set<String> updatedSet = new HashSet<>(foundSet);
+        updatedSet.remove(variableName);
+
+        // remove the original entry from the hashmap
+        fieldNameToFieldValues.remove(foundSet);
+
+        // add the following:
+        fieldNameToFieldValues.put(Collections.unmodifiableSet(updatedSet), foundSetValue);      // the updated original set with the variable removed
+        fieldNameToFieldValues.put(Set.of(variableName), newValue); // a new entry for the removed variable with its new value
+
+    }
+
+    // Case when a primitive (or a single aliasing variable) is assigned an aliasing object
+    // remove the set that we want to add the new fieldName and also the set its currently assigned to and add back a new set with fieldName added to the set:
+    private void updateHashSetAddAliasPreviouslyPrimitive(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String assignmentValue) {
+
+        // the set (the key) for the variable that is getting a value assigned to it
+        Set<String> variableFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, variableName);
+
+        // the set (the key) and its value for the variable that is being assigned
+        Set<String> assignmentFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, assignmentValue);
+        String assignmentFoundSetValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, assignmentValue);
+
+        // make a copy of the set (that the variable is being assigned to) as a mutable set and add the variable
+        Set<String> updatedSet = new HashSet<>(assignmentFoundSet);
+        updatedSet.add(variableName);
+
+        // remove the original entries from the hashmap
+        fieldNameToFieldValues.remove(variableFoundSet);
+        fieldNameToFieldValues.remove(assignmentFoundSet);
+
+        // add the updated original set with the variable removed
+        fieldNameToFieldValues.put(Collections.unmodifiableSet(updatedSet), assignmentFoundSetValue);
+
+    }
+
+    // Case when a new unassigned variable is assigned an aliasing object
+    // remove the set that we want to add the new fieldName to and add back a new set with fieldName added to the set:
+    private void updateHashSetAddAliasNotYetAssigned(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String assignmentValue) {
+
+        // the set (the key) and its value for the variable that is being assigned
+        Set<String> assignmentFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, assignmentValue);
+        String assignmentFoundSetValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, assignmentValue);
+
+        // make a copy of the set (that the variable is being assigned to) as a mutable set and add the variable
+        Set<String> updatedSet = new HashSet<>(assignmentFoundSet);
+        updatedSet.add(variableName);
+
+        // remove the original entries from the hashmap
+        fieldNameToFieldValues.remove(assignmentFoundSet);
+
+        // add the updated original set with the variable removed
+        fieldNameToFieldValues.put(Collections.unmodifiableSet(updatedSet), assignmentFoundSetValue);
+
+    }
+
+    // Case where variable was previously aliased to one set, but is reassigned to alias to another set
+    // 1. Remove the set the variable was previously in (alias) and add it back without the variable in it,
+    // 2. Then make mutable copy of the new set we want to add the variable to and remove that original set
+    // 3. Add an updated set with the variable in it along with other variables it aliases to
+    private void updateHashSetUpdateAlias(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String assignmentValue) {
+
+        // the set (the key) for the variable that is getting a value assigned to it
+        Set<String> variableFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, variableName);
+        String variableFoundSetValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, variableName);
+
+        // the set (the key) and its value for the variable that is being assigned
+        Set<String> assignmentFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, assignmentValue);
+        String assignmentFoundSetValue = (String) getInnerHashMapValueForVariable(fieldNameToFieldValues, assignmentValue);
+
+        // make a copy of the original set as a mutable set and remove the variable
+        Set<String> originalSet = new HashSet<>(variableFoundSet);
+        originalSet.remove(variableName);
+
+        // make a copy of the new set as a mutable set and add the variable
+        Set<String> newSet = new HashSet<>(assignmentFoundSet);
+        newSet.add(variableName);
+
+        // remove the two original entries from the hashmap
+        fieldNameToFieldValues.remove(variableFoundSet);
+        fieldNameToFieldValues.remove(assignmentFoundSet);
+
+        // add the following:
+        fieldNameToFieldValues.put(Collections.unmodifiableSet(originalSet), variableFoundSetValue);    // the updated original set with the variable removed
+        fieldNameToFieldValues.put(Collections.unmodifiableSet(newSet), assignmentFoundSetValue);       // the updated original set with the variable removed
+
+    }
+
+    private Object getInnerHashMapValueForVariable(HashMap<Set<String>, String> fieldNamesToFieldValues, String variableName) {
+
+
+        for (Set<String> fieldNames : fieldNamesToFieldValues.keySet()) {
+
+            if (fieldNames.contains(variableName)) {
+                return fieldNamesToFieldValues.get(fieldNames);
+            }
+        }
+
+        return null;
+    }
+
+    private Set<String> getInnerHashMapSetForVariable(HashMap<Set<String>, String> fieldNamesToFieldValues, String variableName) {
+
+        for (Set<String> fieldNames : fieldNamesToFieldValues.keySet()) {
+
+            if (fieldNames.contains(variableName)) {
+                return fieldNames;
+            }
+        }
+        return null;
+    }
 
     // Third run will:
     // 1. Loop through every class

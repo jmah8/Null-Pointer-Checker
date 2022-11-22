@@ -1,16 +1,18 @@
-public class PrimaryClass {
 
-    int a;
-    ArrayList<String> g = new ArrayList<>();
-    int b = a;
-    SomeClass c = new SomeClass();
-    SomeClass d = c;
+public class PrimaryClass  {
 
 
-    public PrimaryClass(SomeClass someclass, int f){
-        c = someClass
-        a = f;
+    SomeClass sc1 = new SomeClass();
+    SomeClass d = sc1;
+    SomeClass e;
+
+
+    public PrimaryClass(SomeClass someClass){
+        sc1 = null;
+        e = someClass;
+        e = d;
     }
+
 }
 
 public class SomeClass {
@@ -20,7 +22,7 @@ public class SomeClass {
     AnotherClass e = new AnotherClass();
 
     public SomeClass(){
-
+        c = 1;
     }
 }
 
