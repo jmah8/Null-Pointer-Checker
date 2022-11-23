@@ -2,17 +2,23 @@ package parser;
 
 import ast.Class;
 import ast.CompilationUnit;
+import ast.Node;
 import enums.ExpressionType;
 import org.antlr.v4.runtime.tree.TerminalNode;
 
 import java.util.*;
 
-public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
+// first run --> classes and fields
+// second run --> constructor and changes
+    // classDefaultValueMap map<classname, map<set of strings><strings>>
+        // each time modify, need to clone, modify, replace original
+// third run --> need to know fields that a class has
+public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
     // details the values that class fields have at the moment of instantiation
-    // Hashmap<ClassName, HashMap<Set<FieldNames>>, (FieldValue)>>
+    // Hashmap<ClassName, HashMap<Set<FieldName>, (FieldValue)>>
     // Field value is either "null", "non-null" or a className
-    private HashMap<String, HashMap<Set<String>, String>> classDefaultValueMap = new HashMap<>();
+    private HashMap<String, HashMap<Set<String>, Object>> classDefaultValueMap = new HashMap<>();
 
     //object map: maps a set of varName (for aliasing) to a map of field/values (similar to concrete map but this maps the CURRENT values vs. default values) (use a fresh one PER method)
     // it's an object because an object's fields can be either a primitive or an object (which means it has to be a HashMap as we need to keep track of its values as well)
@@ -24,10 +30,20 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
 
         List<Class> classes = new ArrayList<>();
         CompilationUnit compilationUnit = new CompilationUnit(classes);
+
+        List<JavaParser.TypeDeclarationContext> typeDeclarations = getTypeDeclarations(ctx);
+
+        List<JavaParser.ClassDeclarationContext> classDeclarations = getClassDeclarations(typeDeclarations);
+
+
         firstAndSecondRun(ctx);
+
+        int x = 2;
+        thirdRun(classDeclarations);
         return compilationUnit;
 
     }
+
 
     private void firstAndSecondRun(JavaParser.CompilationUnitContext ctx) {
 
@@ -98,7 +114,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
 
             String className = classDeclaration.identifier().getText();
 
-            HashMap<Set<String>, String> fieldNameToFieldValue;
+            HashMap<Set<String>, Object> fieldNameToFieldValue;
 
             if (classDefaultValueMap.containsKey(className)) {
                 fieldNameToFieldValue = classDefaultValueMap.get(className);
@@ -173,16 +189,16 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     }
 
     private void convertClassNamesToHashMap(String className) {
-        HashMap<Set<String>, String> fieldNameToFieldValue = classDefaultValueMap.get(className);
+        HashMap<Set<String>, Object> fieldNameToFieldValue = classDefaultValueMap.get(className);
 
 //        Map<String, Object> originalMap = new HashMap<>();
 //        String json = new Gson().toJson(originalMap);
 //        Map<String, Object> mapCopy = new Gson().fromJson(
 //                json, new TypeToken<Map<String, Object>>() {}.getType());
 
-        for (Map.Entry<Set<String>, String> entry : fieldNameToFieldValue.entrySet()) {
+        for (Map.Entry<Set<String>, Object> entry : fieldNameToFieldValue.entrySet()) {
 
-            String value = entry.getValue();
+            Object value = entry.getValue();
 
             if (value != "null" && value != "non-null") {
 
@@ -251,7 +267,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // Goes through all a field of the class and populates the ClassDefaultValueMap
     private void populateClassDefaultFieldsValues(JavaParser.FieldDeclarationContext ctx, String className) {
 
-        // TODO: can there be more than 1 variable declarator?
+        // TODO: can there be more than 1 variable declarator? yes there can
         JavaParser.VariableDeclaratorContext variableDeclarator = ctx.variableDeclarators().variableDeclarator().get(0);
         String fieldName = variableDeclarator.variableDeclaratorId().identifier().getText();
 
@@ -303,7 +319,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     private void handleInitializeCreator(JavaParser.CreatorContext creatorContext, String fieldName, String className) {
         String instantiatedClassName = creatorContext.createdName().identifier().get(0).getText();
 
-        HashMap<Set<String>, String> fieldNameToFieldValue = classDefaultValueMap.get(className);
+        HashMap<Set<String>, Object> fieldNameToFieldValue = classDefaultValueMap.get(className);
         fieldNameToFieldValue.put(Set.of(fieldName), instantiatedClassName);
     }
 
@@ -335,7 +351,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // Updates classDefaultValueMap for variables instantiated to primitives (int a = 1)
     private void handlePrimaryLiteral(JavaParser.LiteralContext literal, String fieldName, String className) {
 
-        HashMap<Set<String>, String> fieldNameToFieldValue = classDefaultValueMap.get(className);
+        HashMap<Set<String>, Object> fieldNameToFieldValue = classDefaultValueMap.get(className);
 
         // if the NULL_LITERAL() is null, it means the assigned value was NOT null
         if (literal.NULL_LITERAL() == null) {
@@ -418,7 +434,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
         // an object (another entry in the ClassDefaultValueMap) when we look for what y is but rather is just "null" or "non-null", in those cases we can
         // determine that an error is likely to happen
 
-        HashMap<String, String> parameterNamesToType = getParametersForConstructor(ctx.formalParameters());
+        HashMap<String, String> parameterNamesToType = getParameters(ctx.formalParameters());
 
         //Any variable that is NOT declared by the fields already inside the constructor will be ignored as they aren't part of an
         // objects default state. Those variables will be checked for in our second run as well.
@@ -455,7 +471,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
                         // Ensure that there's only 2 children
                         if (childExpressions.size() == 2) {
                             String variableName = getVariableNameFromExpression(childExpressions.get(0));
-                            String assignment = getAssignmentNameFromExpression(childExpressions.get(1), parameterNamesToType, className);
+                            String assignment = (String) getAssignmentNameFromExpression(childExpressions.get(1), parameterNamesToType, className);
 
                             handleAssignment(className, variableName, assignment, parameterNamesToType);
 
@@ -472,7 +488,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // Returns a Map of the varNames of parameters passed into a constructor mapped to their value
     // if it's an object, value will be the className
     // if it's a primitive, value will be "non-null"
-    public HashMap<String, String> getParametersForConstructor(JavaParser.FormalParametersContext ctx) {
+    public HashMap<String, String> getParameters(JavaParser.FormalParametersContext ctx) {
 
         JavaParser.FormalParameterListContext parameters = ctx.formalParameterList();
 
@@ -524,7 +540,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // constructorParameters: HashMap of parameters passed in
     // className: name of the class for which we're modifying the fields
     // Returns the assignment name based on an expression (either "null" "non-null" or a className or identifierName)
-    public String getAssignmentNameFromExpression(JavaParser.ExpressionContext expression, HashMap<String, String> parameters, String className) {
+    public Object getAssignmentNameFromExpression(JavaParser.ExpressionContext expression, HashMap<String, String> parameters, String className) {
 
         if (expression != null) {
 
@@ -555,7 +571,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
                     // if we haven't seen b before both in the fields or the parameters, we'll just set a to null as the default state for now
                     // TODO: might need to revisit this
 
-                    HashMap<Set<String>, String> fieldNameToFieldValue = classDefaultValueMap.get(className);
+                    HashMap<Set<String>, Object> fieldNameToFieldValue = classDefaultValueMap.get(className);
 
                     String identifierName = identifier.getText();
 
@@ -579,7 +595,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
 
                             if (ks.contains(identifierName)) {
 
-                                String fieldValue = fieldNameToFieldValue.get(ks);
+                                Object fieldValue = fieldNameToFieldValue.get(ks);
 
                                 // if it's a primitive, return the value of it
                                 if (fieldValue == "null" || fieldValue == "non-null") {
@@ -615,7 +631,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     }
 
     // Checks if assignment identifier is a field we've seen before
-    public boolean isAssignmentInFields(HashMap<Set<String>, String> fieldNamesToFieldValues, String assignmentName) {
+    public boolean isAssignmentInFields(HashMap<Set<String>, Object> fieldNamesToFieldValues, String assignmentName) {
 
         for (Set<String> fieldNames : fieldNamesToFieldValues.keySet()) {
             if (fieldNames.contains(assignmentName)) {
@@ -629,7 +645,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // Handles the modification of a class's fieldValue Map depending on assignments
     public void handleAssignment(String className, String fieldName, String assignmentValue, HashMap<String, String> parameterNamesToTypes) {
 
-        HashMap<Set<String>, String> fieldNameToFieldValues = classDefaultValueMap.get(className);
+        HashMap<Set<String>, Object> fieldNameToFieldValues = classDefaultValueMap.get(className);
 
         // there's a set containing the variable on the left side
         if (isAssignmentInFields(fieldNameToFieldValues, fieldName)) {
@@ -726,7 +742,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
         }
     }
 
-    private void reassignToPrimitiveBasedOnAliasing(HashMap<Set<String>, String> fieldNameToFieldValues, Set<String> foundSet, String className, String fieldName, String assignmentValue) {
+    private void reassignToPrimitiveBasedOnAliasing(HashMap<Set<String>, Object> fieldNameToFieldValues, Set<String> foundSet, String className, String fieldName, String assignmentValue) {
         if (foundSet.size() == 1) {
 
             classDefaultValueMap.get(className).put(foundSet, assignmentValue);
@@ -744,7 +760,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // remove fieldName from the set it is currently in and then:
     //   - add back the removed entry but with the fieldName no longer in the set
     //   - add a new entry for the fieldName that was just removed where it has its own set
-    private void updateHashSetRemoveAlias(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String newValue) {
+    private void updateHashSetRemoveAlias(HashMap<Set<String>, Object> fieldNameToFieldValues, String variableName, String newValue) {
 
         // the current set (the key) and its value
         Set<String> foundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, variableName);
@@ -765,7 +781,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
 
     // Case when a primitive (or a single aliasing variable) is assigned an aliasing object
     // remove the set that we want to add the new fieldName and also the set its currently assigned to and add back a new set with fieldName added to the set:
-    private void updateHashSetAddAliasPreviouslyPrimitive(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String assignmentValue) {
+    private void updateHashSetAddAliasPreviouslyPrimitive(HashMap<Set<String>, Object> fieldNameToFieldValues, String variableName, String assignmentValue) {
 
         // the set (the key) for the variable that is getting a value assigned to it
         Set<String> variableFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, variableName);
@@ -789,7 +805,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
 
     // Case when a new unassigned variable is assigned an aliasing object
     // remove the set that we want to add the new fieldName to and add back a new set with fieldName added to the set:
-    private void updateHashSetAddAliasNotYetAssigned(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String assignmentValue) {
+    private void updateHashSetAddAliasNotYetAssigned(HashMap<Set<String>, Object> fieldNameToFieldValues, String variableName, String assignmentValue) {
 
         // the set (the key) and its value for the variable that is being assigned
         Set<String> assignmentFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, assignmentValue);
@@ -811,7 +827,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // 1. Remove the set the variable was previously in (alias) and add it back without the variable in it,
     // 2. Then make mutable copy of the new set we want to add the variable to and remove that original set
     // 3. Add an updated set with the variable in it along with other variables it aliases to
-    private void updateHashSetUpdateAlias(HashMap<Set<String>, String> fieldNameToFieldValues, String variableName, String assignmentValue) {
+    private void updateHashSetUpdateAlias(HashMap<Set<String>, Object> fieldNameToFieldValues, String variableName, String assignmentValue) {
 
         // the set (the key) for the variable that is getting a value assigned to it
         Set<String> variableFoundSet = getInnerHashMapSetForVariable(fieldNameToFieldValues, variableName);
@@ -839,7 +855,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
 
     }
 
-    private Object getInnerHashMapValueForVariable(HashMap<Set<String>, String> fieldNamesToFieldValues, String variableName) {
+    private Object getInnerHashMapValueForVariable(HashMap<Set<String>, Object> fieldNamesToFieldValues, String variableName) {
 
 
         for (Set<String> fieldNames : fieldNamesToFieldValues.keySet()) {
@@ -852,7 +868,7 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
         return null;
     }
 
-    private Set<String> getInnerHashMapSetForVariable(HashMap<Set<String>, String> fieldNamesToFieldValues, String variableName) {
+    private Set<String> getInnerHashMapSetForVariable(HashMap<Set<String>, Object> fieldNamesToFieldValues, String variableName) {
 
         for (Set<String> fieldNames : fieldNamesToFieldValues.keySet()) {
 
@@ -868,9 +884,116 @@ public class ParseToAST extends JavaParserBaseVisitor<CompilationUnit> {
     // 2. Loop through every method
     // 3. Loop through every statement
     // 4. Update objectMap accordingly
-    private void thirdRun(JavaParser.CompilationUnitContext ctx) {
+    private void thirdRun(List<JavaParser.ClassDeclarationContext> classDeclarations) {
+        for (JavaParser.ClassDeclarationContext cd : classDeclarations) {
 
+            cd.accept(this);
+            // check if methodDeclaration --> call accept method
+        }
     }
 
+    public Class visitClassDeclaration(JavaParser.ClassDeclarationContext ctx) {
+        objectMap = null;
+        objectMap = classDefaultValueMap.get(ctx.identifier().getText()); // default values of that class
+        // for loop
+        for (JavaParser.ClassBodyDeclarationContext cd : ctx.classBody().classBodyDeclaration()) {
+            cd.accept(this);
+        }
+        return null;
+    }
+
+
+    public Class visitClassBodyDeclaration(JavaParser.ClassBodyDeclarationContext ctx) {
+        if(ctx.memberDeclaration() != null) {
+            ctx.memberDeclaration().accept(this);
+        }
+        return null;
+    }
+
+    public Class visitMemberDeclaration(JavaParser.MemberDeclarationContext ctx) {
+        if (ctx.methodDeclaration() != null) {
+            ctx.methodDeclaration().accept(this);
+        }
+        return null;
+    }
+
+    public Class visitMethodDeclaration(JavaParser.MethodDeclarationContext ctx) {
+        // formalParameterList --> call helper and put in objectMap
+        // checkObjectMap
+        HashMap<String, String> parameters = getParameters(ctx.formalParameters());
+        // adding parameters + values into objectMap from defaultMap
+        for(String key: parameters.keySet()) {
+            Object keyValue = parameters.get(key); // TODO: check if need to change getParameters to <String, Object>
+            if (keyValue.toString() != "non-null") {
+                objectMap.put(Set.of(key), classDefaultValueMap.get(keyValue.toString()));
+            }
+            else {
+                objectMap.put(Set.of(key),keyValue); //TODO: paul this is correct right lol
+            }
+        }
+
+        for (JavaParser.BlockStatementContext cd: ctx.methodBody().block().blockStatement()) {
+            if (cd.localVariableDeclaration() != null) {
+                cd.localVariableDeclaration().accept(this);
+            }
+        }
+        // loop over blockStatements
+            // check if localVariableDeclaration or Statement
+        /*
+                // if localVariableDeclaration
+                    // check if variableInitializer != null
+                        // != null --> primitive: objectMap.put(Set.of(varName), "not-null"
+                        //         --> classObject: get identifier (className) --> objectMap.put(Set.of(varName), default class values)
+                        // null --> primitive or classObject: objectMap.put(Set.of(varName), "null")
+
+         */
+                // if Statement --> VISIT STATEMENT --> includes x = 3, if (...), for(...)
+                    // if IF
+                        // check condition --> parExpression. ---> identifier to get varName
+                                            // --> == || !=
+                                            //  NULL_LITERAL --> check objectMap if NULL / !NULL
+                                            // OR NULL_LITERAL == x
+                            // if condition satisfied, enter branch
+                            // not satisfied, skip!
+                    // if FOR
+                    // ignore WHILE :)
+
+        // go through method body
+        // go through blockStatements
+            // update objectMap
+        // visit localVariable
+        // visit statement
+        // check if/for using visits --> if branches can't modify objectMap because each branch has different statements so make a copy within that visit(?) method
+
+        // any method calls, assume no error
+        // PrimaryClass x = someMethod() --> assume x has the default values --> put in objectMap
+        // any variable currently null = someMethod() --> assume not null now
+
+        return null;
+    }
+
+    public Class visitLocalVariableDeclaration(JavaParser.LocalVariableDeclarationContext ctx) {
+       int i = ctx.variableDeclarators().variableDeclarator().size() - 1;
+       if (ctx.variableDeclarators().variableDeclarator(i).variableInitializer() != null) {
+           // check if "NULL_LITERAL", else "not null" or className --> get default values
+           // add this value to all declarators
+           // check type
+           Object value;
+           if (ctx.typeType().primitiveType() != null) { // primitive
+               value = "not-null";
+           } else { //  class
+               value = classDefaultValueMap.get(ctx.typeType().classOrInterfaceType().identifier(0).getText());
+           }
+           for (JavaParser.VariableDeclaratorContext cd: ctx.variableDeclarators().variableDeclarator()) {
+               objectMap.put(Set.of(cd.variableDeclaratorId().identifier().getText()), value);
+           }
+       } else { // no variableInitializer
+           for (JavaParser.VariableDeclaratorContext cd: ctx.variableDeclarators().variableDeclarator()) {
+               objectMap.put(Set.of(cd.variableDeclaratorId().identifier().getText()), "null");
+           }
+       }
+
+        return null;
+    }
 
 }

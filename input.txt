@@ -13,6 +13,17 @@ public class PrimaryClass  {
         e = d;
     }
 
+    public void doSomething(SomeClass someClass) {
+        int x = 1;
+        x = 3;
+        int y;
+        if (x == 1) {
+            for (int i = 1; i < 10; i++) {
+                x = 2;
+            }
+        }
+    }
+
 }
 
 public class SomeClass {
@@ -23,6 +34,11 @@ public class SomeClass {
 
     public SomeClass(){
         c = 1;
+        if (c == 1) {
+            c = 2;
+        } else {
+            c = 3;
+        }
     }
 }
 
