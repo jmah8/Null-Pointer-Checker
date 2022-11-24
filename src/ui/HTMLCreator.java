@@ -56,7 +56,8 @@ public class HTMLCreator {
             codeWithError.append("\n");
         }
         String template = Files.readString(Path.of("template.html"));
-        String output = template.replace("$code", codeWithError);
+        String output = template.replace("$fileName", "File Name Here");
+        output = output.replace("$code", codeWithError);
         File newHtmlFile = new File("output.html");
         FileWriter fw = new FileWriter(newHtmlFile);
         fw.write(output);
