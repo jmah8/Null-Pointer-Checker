@@ -1,3 +1,38 @@
+Milestone 5 contents Nov 25
+- Status of final user study; any feedback and changes planned. 
+  - Finishing implementation today/thursday → will get user testing after 
+- Plans for final video (possible draft version). 
+  - Go through static analysis checklist 
+    - Infinitely many initial states/executions 
+    - Branch conditions 
+    - Loops/recursion 
+    - Alias information / side effects 
+    - Dynamically-determined program code 
+    - concurrency
+  - Go through user studies/comments
+  - Features
+  - limitations/restrictions of tool
+- Planned timeline for the remaining days. 
+  - Finish implementation  - ASAP
+  - User study - ASAP after finish implementation
+  - Video - Saturday-tuesday
+  - Making visualization better
+  
+**TA Comment:**
+- Document journey of the project - pivots/big changes, reasons why, design decisions (important), non trivial design choices
+  - What differentiates our tool from other tools
+  - Aliasing - This is a problem we found during implementation
+    - we will only support primitives
+    - TA: This should be ok because accessing fields is a code smell - justification to not support poor coding!!!!!!!!! Goes against encapsulation principle
+    - Promising direction of future work !
+  - Use Case - how help programmers
+- Make presentation really good and stand out
+- If it doesn’t work out, show how the tool can be expanded and be very useful even if it’s future work
+- Sell the idea :)
+- Reason the program’s dynamic execution
+
+---
+
 Milestone 4 Nov 18
 - Status of implementation so far.
   - Strategy discussed
