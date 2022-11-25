@@ -313,6 +313,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         // an object (another entry in the ClassDefaultValueMap) when we look for what y is but rather is just "null" or "non-null", in those cases we can
         // determine that an error is likely to happen
 
+        HashMap<String, String> locallyDeclaredVariables = new HashMap<>();
         HashMap<String, String> parameterNamesToType = getParameters(ctx.formalParameters());
 
         //Any variable that is NOT declared by the fields already inside the constructor will be ignored as they aren't part of an
@@ -326,9 +327,30 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
         for (JavaParser.BlockStatementContext blockStatement : blockStatements) {
             JavaParser.StatementContext statement = blockStatement.statement();
+            JavaParser.LocalVariableDeclarationContext localVariableDeclarationContext = blockStatement.localVariableDeclaration();
 
+            if (localVariableDeclarationContext != null){
+                JavaParser.VariableDeclaratorsContext variableDeclaratorsContext = localVariableDeclarationContext.variableDeclarators();
+                if (variableDeclaratorsContext != null){
+                    List<JavaParser.VariableDeclaratorContext> variableDeclaratorContexts = variableDeclaratorsContext.variableDeclarator();
+                    if (variableDeclaratorContexts != null){
+                        JavaParser.VariableDeclaratorContext variableDeclaratorContext = variableDeclaratorContexts.get(0);
+                        // Might be a redundant check
+                        TerminalNode checkAssign = variableDeclaratorContext.ASSIGN();
+                        String equalsSign = "=";
+                        // This means that it's an assignment expression and there will be two child expressions
+                        // one that specifies the variable before the equals and one after
+                        // Ex. x = 2;
+                        if (checkAssign != null && equalsSign.equals(checkAssign.getText())) {
+                            String localVariableName = variableDeclaratorContext.variableDeclaratorId().identifier().getText();
+                            String assignmentValue = getAssignmentValueFromExpression(variableDeclaratorContext.variableInitializer().expression(), parameterNamesToType, className, locallyDeclaredVariables);
+                            locallyDeclaredVariables.put(localVariableName, assignmentValue);
+                        }
+                    }
+                }
+            }
             // As mentioned before, things like declaration + assignment (local var decl) will not be found as a statement
-            if (statement != null) {
+            else if (statement != null) {
                 List<JavaParser.ExpressionContext> expressions = statement.expression();
                 //TODO: AFAIK statements only have 1 expressions, but this might not always be true
                 for (JavaParser.ExpressionContext expression : expressions) {
@@ -343,20 +365,30 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                         // Ensure that there's only 2 children
                         if (childExpressions.size() == 2) {
                             String variableName = getVariableNameFromExpression(childExpressions.get(0));
-                            String assignment = (String) getAssignmentNameFromExpression(childExpressions.get(1), parameterNamesToType, className);
-
-                            handleAssignment(className, variableName, assignment, parameterNamesToType);
-
+                            String assignmentValue = getAssignmentValueFromExpression(childExpressions.get(1), parameterNamesToType, className, locallyDeclaredVariables);
+                            HashMap<String, String> mapToModify;
+                            // we are modifying a local variable (which won't be included in the classDefaultValueMap)
+                            if (locallyDeclaredVariables.containsKey(variableName)){
+                                mapToModify = locallyDeclaredVariables;
+                            }
+                            // we are modifying a parameter (which won't be included in the classDefaultValueMap)
+                            else if (parameterNamesToType.containsKey(variableName)){
+                                mapToModify = parameterNamesToType;
+                            } else { // we are modifying a variable that will be found in the classDefaultValueMap
+                                mapToModify = classDefaultValueMap.get(className);
+                            }
+                            handleAssignment(variableName, assignmentValue, mapToModify);
                         }
                     }
                 }
+            } else {
+                // what we found is neither a local variable declaration nor a field assignment
             }
         }
     }
 
     // Returns a Map of the varNames of parameters passed into a constructor mapped to their value
-    // if it's an object, value will be the className
-    // if it's a primitive, value will be "non-null"
+    // value will be "non-null"
     public HashMap<String, String> getParameters(JavaParser.FormalParametersContext ctx) {
         // TODO: deal with duplicate names like setters --> this.x = x where x is passed in as a param
         JavaParser.FormalParameterListContext parameters = ctx.formalParameterList();
@@ -364,28 +396,8 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         if (parameters != null) {
             List<JavaParser.FormalParameterContext> parametersList = parameters.formalParameter();
             for (JavaParser.FormalParameterContext parameter : parametersList) {
-
-                // get the type of the parameter
-                JavaParser.TypeTypeContext typeContext = parameter.typeType();
-
-                JavaParser.ClassOrInterfaceTypeContext classOrInterfaceTypeContext = typeContext.classOrInterfaceType();
-                JavaParser.PrimitiveTypeContext primitiveTypeContext = typeContext.primitiveType();
-
-                String typeName;
-
-                // if it's of type object, get the className
-                if (classOrInterfaceTypeContext != null) {
-                    typeName = classOrInterfaceTypeContext.identifier().get(0).getText();
-                } else if (primitiveTypeContext != null) {
-                    // if it's of type primitive, just say that it's non-null
-                    typeName = "non-null";
-                } else {
-                    typeName = "non-null";
-                }
-
                 String variableName = parameter.variableDeclaratorId().identifier().getText();
-
-                parameterNamesToType.put(variableName, typeName);
+                parameterNamesToType.put(variableName, "non-null");
             }
         }
         return parameterNamesToType;
@@ -402,16 +414,11 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     // expression: is the second half of the assignment expression
     // constructorParameters: HashMap of parameters passed in
     // className: name of the class for which we're modifying the fields
-    // Returns the assignment name based on an expression (either "null" "non-null" or a className or identifierName)
-    public Object getAssignmentNameFromExpression(JavaParser.ExpressionContext expression, HashMap<String, String> parameters, String className) {
-
+    // Returns the assignment value from expression (if it is x = a, it doesn't return a, it returns the value of a)
+    public String getAssignmentValueFromExpression(JavaParser.ExpressionContext expression, HashMap<String, String> parameters, String className, HashMap<String, String> locallyDeclaredVariables) {
         if (expression != null) {
             // variables or primitives
             JavaParser.PrimaryContext primary = expression.primary();
-
-            // new objects
-            JavaParser.CreatorContext creator = expression.creator();
-
             if (primary != null) {
                 // if we're assigning a literal Ex. 1
                 JavaParser.LiteralContext literal = primary.literal();
@@ -436,11 +443,8 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                     }
                     // we importantly check parameters first in case a parameter name matches a current field name
                     // if we checked the other way around, we'd be setting the field's value to what it currently is
-                    if (parameters.containsKey(identifierName)) {
-
-                        // if it's in the parameter list, we use whatever type/value the parameter is
-                        // if it's an object, the parameter map will hold it's className
-                        // if it's a primitive, the parameter map will hold "non-null";
+                    else if (parameters.containsKey(identifierName)) {
+                        // if it's in the parameter list, we use whatever value the parameter is ("non-null"
                         return parameters.get(identifierName);
                     } else if (isAssignmentDeclared(fieldNameToFieldValue, identifierName)) {
                         return fieldNameToFieldValue.get(identifierName);
@@ -449,27 +453,14 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                         return "null";
                     }
                 }
-
-
-            } else if (creator != null) {
-
-                String instantiatedClassName = creator.createdName().identifier().get(0).getText();
-                return instantiatedClassName;
             }
         }
         return null;
     }
 
-    // Checks if assignment identifier is a field we've seen before
-    public boolean isAssignmentInFields(HashMap<Set<String>, Object> fieldNamesToFieldValues, String assignmentName) {
-
-        for (Set<String> fieldNames : fieldNamesToFieldValues.keySet()) {
-            if (fieldNames.contains(assignmentName)) {
-                return true;
-            }
-        }
-
-        return false;
+    // Checks if assignment identifier is a variable we've seen before
+    public boolean isAssignmentDeclared(HashMap<String, String> namesToValues, String assignmentName) {
+        return namesToValues.containsKey(assignmentName);
     }
 
 //     Handles the modification of a Map (a class's fieldValue Map or a parameter map) depending on assignments
