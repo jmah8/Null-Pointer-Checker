@@ -9,10 +9,13 @@
 
       public void doSomething(int z) {
         int w = 2;
-        w = 1 + x;
-        y = 1;
-        if (x != 1) {
-            x = 3;
+        int a = 1;
+        if (x > 3 ) {
+            w = null;
+            a = w;
+        } else if (x == 2) {
+            y = w;
+        } else {
             y = 2;
         }
         z = true;
