@@ -619,6 +619,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                 }
             } else {
                 // TODO: w = x; x unintialized
+
             }
             // if varName is not declared, do not add to map
             // value = "null" if any assignmentValues are "null"
