@@ -28,18 +28,20 @@ public class HTMLCreator {
         BufferedReader br = new BufferedReader(fr);
         List<String> code = new ArrayList<>();
         String line = br.readLine();
+        int lineNum = 1;
         while(line != null)
         {
-            code.add(line);
+            code.add(lineNum + ".   " + line);
             line = br.readLine();
+            lineNum++;
         }
         fr.close();
 
         // Adding styling + error message to line
         for (Map.Entry<Integer, String> entry : errorLog.entrySet()) {
             StringBuilder codeText = new StringBuilder(code.get(entry.getKey()));
-            codeText.insert(0, "<div class=error>");
-            codeText.append("        // " + entry.getValue() + "</div>");
+            codeText.insert(0, "<span class=error>");
+            codeText.append("        <b>// " + entry.getValue() + "</b></span>");
             code.set(entry.getKey(), codeText.toString());
         }
 
