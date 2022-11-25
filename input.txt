@@ -1,5 +1,6 @@
  public class AnotherClass {
-      String x;
+      int x;
+      bool z;
 
       public AnotherClass(){
           int y;
@@ -7,9 +8,37 @@
       }
 
       public void doSomething(int z) {
+        int w = 2;
+        w = 1 + x;
+        y = 1;
         if (x != 1) {
             x = 3;
+            y = 2;
         }
-        print(x);
+        z = true;
+
       }
+  }
+
+  public class SAnotherClass {
+        int x;
+        bool z;
+
+        public SAnotherClass(){
+            int y;
+            x = y;
+        }
+
+        public void doSomethingS(int z) {
+          int w = 2;
+          w = x;
+          w = 1 + x;
+          y = 1;
+          if (x != 1) {
+              x = 3;
+              y = 2;
+          }
+          z = true;
+
+        }
   }

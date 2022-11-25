@@ -28,6 +28,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     // it's an object because an object's fields can be either a primitive or an object (which means it has to be a HashMap as we need to keep track of its values as well)
     private HashMap<String, String> objectMap = new HashMap<>(); //where object = HashMap<String, String> or String
 
+    private boolean enterBranch = false;
 
     //TODO: program complains when I try to return CompilationUnit instead of Node and idk why cause that's how we/TinyVars did it before
     public CompilationUnit visitCompilationUnit(JavaParser.CompilationUnitContext ctx) {
@@ -44,6 +45,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
         int x = 2;
         thirdRun(classDeclarations);
+        int y = 2;
         return compilationUnit;
 
     }
@@ -553,18 +555,6 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                     // if FOR
                         // keep looping until nothing changes state
                     // ignore WHILE :) --> unless it's the same as FOR (likely)
-
-        // go through method body
-        // go through blockStatements
-            // update objectMap
-        // visit localVariable
-        // visit statement
-        // check if/for using visits --> if branches can't modify objectMap because each branch has different statements so make a copy within that visit(?) method
-
-        // any method calls, assume no error
-        // PrimaryClass x = someMethod() --> assume x has the default values --> put in objectMap
-        // any variable currently null = someMethod() --> assume not null now
-
         return null;
     }
 
@@ -591,9 +581,11 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     public Class visitStatement(JavaParser.StatementContext ctx) {
         if (ctx.parExpression() == null) {
             ctx.statementExpression.accept(this);
-            ctx = null;
         } else if (ctx.IF() != null) { // IF
             ctx.parExpression().expression().accept(this);
+            if (enterBranch) {
+                ctx.statement(0).accept(this);
+            }
         } else if (ctx.FOR() != null) { // FOR
 
         }
@@ -602,31 +594,60 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
     // expressions can have other expressions, methodCall,
     public Class visitExpression(JavaParser.ExpressionContext ctx) {
-        // assign variable x = y, x = 1, x = null
+        String varName = ctx.expression(0).getText();
+        String value = "null";
+        if (!isAssignmentDeclared(objectMap, varName)) {
+            value = getValue(ctx.expression(0), ctx);// varName can be uninitialized --> getValue will print out error
+        }
+        // assign variable x = y, x = 1, x = null, x = y + 1
         if (ctx.ASSIGN() != null) {
-            String varName = ctx.expression(0).getText();
-            String value = getValue(ctx.expression(1));
-            objectMap.put(varName, value);
-        } else if (ctx.EQUAL() != null) {
-            String varName = ctx.expression(0).getText();
-            String value = getValue(ctx.expression(1));
+            String assignmentValues = "not-null";
+            // if ctx.expression(1) has more than one expression, then it is an ADD, SUB, DIV, MUL
+            if (ctx.expression(1).expression().size() > 1) {
+                // check if y + 1, y + y, 1 + 1
+                // TODO: what about y + y + y + y + y ???????? --> nested expressions --> this doesn't work yet
+                if (ctx.expression(1).ADD() != null || ctx.expression(1).SUB() != null || ctx.expression(1).DIV() != null || ctx.expression(1).MUL() != null) {
+                    String currVal;
+                    // check values of left side of assignment
+                    for (JavaParser.ExpressionContext e : ctx.expression(1).expression()) {
+                        currVal = getValue(e, ctx); // handles errors too
+                        if (currVal.equalsIgnoreCase("null")) {
+                            assignmentValues = "null";
+                        }
+                    }
+                    value = assignmentValues;
+                }
+            } else {
+                // TODO: w = x; x unintialized
+            }
+            // if varName is not declared, do not add to map
+            // value = "null" if any assignmentValues are "null"
+            if (isAssignmentDeclared(objectMap, varName)) {
+                objectMap.put(varName, value);
+            }
+        } else if (ctx.EQUAL() != null) { // if (x == null) {...}
             if (value == "null" || objectMap.get(value) == "null") {
                 if (objectMap.get(varName) == "null") {
                     // go into this branch of if only
                     int x = 1;
+                    // return and evaluate block;
+                    // TODO: get reference to statement.statement
                 }else {
                     // skip this branch
                 }
             } else { // x == 2 or x == y
                 // evaluate using pessimistic/optimistic approach
             }
-        } else if (ctx.NOTEQUAL() != null) {
-            String varName = ctx.expression(0).getText();
-            String value = getValue(ctx.expression(1));
-            if (value == "null" || objectMap.get(value) == "null") {
+        } else if (ctx.NOTEQUAL() != null) { // if (x != null)
+            String condition = getValue(ctx.expression(1), ctx);
+            if (condition == "null" || objectMap.get(value) == "null") {
                 if (objectMap.get(varName) != "null") {
                     // go into this branch of if only
+
                     int x = 1;
+                    // return and evaluate block;
+                    enterBranch = true;
+                    return null;
                 } else {
                     // skip this branch
                 }
@@ -635,20 +656,30 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                 // evaluate using pessimistic/optimistic approach
             }
         }
+        enterBranch = false;
         return null;
     }
 
 
 
     // value is not a variable --> either a primitive (1, "some string", true), or null
-    public String getValue(JavaParser.ExpressionContext expression) {
-        String value = expression.getText().trim();
-        if (isAssignmentDeclared(objectMap, value)) {
-            return "not-null";
-        } else if (!value.equalsIgnoreCase("null")) {
-            return "not-null";
+    public String getValue(JavaParser.ExpressionContext expression, JavaParser.ExpressionContext ctx) {
+        String varName = expression.getText().trim();
+        String value;
+        if (expression.primary()!= null && expression.primary().identifier() != null) { // value is a variable y
+            if (isAssignmentDeclared(objectMap, varName)) { // declared variable
+                value = objectMap.get(varName);
+                if (value.equalsIgnoreCase("null")) {
+                    System.out.println("Variable " + varName + " at line " + ctx.start.getLine() + " may cause a null pointer exception."); //TODO: pass in ctx to add line num
+                }
+            } else { // undeclared variable
+                value = "null";
+                System.out.println("Variable " + varName + " at line " + ctx.start.getLine() + " is undeclared and will cause a null pointer exception."); //TODO: pass in ctx to add line num
+            }
+        } else { // value = 1, 2, "some string" etc.
+            value = "not-null";
         }
-        return "null";
+        return value;
     }
 
 }
