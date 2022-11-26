@@ -8,17 +8,29 @@
       }
 
       public void doSomething(int z) {
-        int w = 2;
-        int a = 1;
-        if (x > 3) {
-            w = null;
-            a = w;
+        int a;
+        if (x > 1) {
+            int b = 1;
+            int c = 2;
+            a = 1;
         } else if (x == 2) {
-            a = w;
+            int j = 4;
+            if (y > 1) {
+                a = 2;
+            } else {
+                int xy = 1;
+                a = 3;
+                if (x == 1) {
+                    int asd;
+                    a = 4;
+                }
+            }
         } else {
-            a = 2;
+            a = 5;
         }
         z = true;
+        a = f;
+        int tret = 1;
 
       }
   }

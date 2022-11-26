@@ -27,6 +27,9 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     //object map: maps a set of varName (for aliasing) to a map of field/values (similar to concrete map but this maps the CURRENT values vs. default values) (use a fresh one PER method)
     // it's an object because an object's fields can be either a primitive or an object (which means it has to be a HashMap as we need to keep track of its values as well)
     private HashMap<String, String> objectMap = new HashMap<>(); //where object = HashMap<String, String> or String
+    private List<HashMap<String, String>> objectMapList = new ArrayList<>(); // For IF branches
+    private int currentIdxObjectMapList = 1;
+    private Stack<Integer> idxStack = new Stack<>();
 
     private boolean enterIF = false;
     private boolean enterELSE = false;
@@ -34,6 +37,8 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
     //TODO: program complains when I try to return CompilationUnit instead of Node and idk why cause that's how we/TinyVars did it before
     public CompilationUnit visitCompilationUnit(JavaParser.CompilationUnitContext ctx) {
+        idxStack.push(0);
+        objectMapList.add(objectMap);
 
         List<Class> classes = new ArrayList<>();
         CompilationUnit compilationUnit = new CompilationUnit(classes);
@@ -531,17 +536,18 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
     public Class visitLocalVariableDeclaration(JavaParser.LocalVariableDeclarationContext ctx) {
         int i = ctx.variableDeclarators().variableDeclarator().size() - 1;
+        HashMap<String, String> currentObjectMap = getCurrentObjectMap();
         if (ctx.variableDeclarators().variableDeclarator(i).variableInitializer() != null) {
             // check if "NULL_LITERAL", else "not null" or className --> get default values
             // add this value to all declarators
             // check type
             String value = "not-null";
             for (JavaParser.VariableDeclaratorContext cd: ctx.variableDeclarators().variableDeclarator()) {
-                objectMap.put(cd.variableDeclaratorId().identifier().getText(), value);
+                currentObjectMap.put(cd.variableDeclaratorId().identifier().getText(), value);
             }
         } else { // no variableInitializer
             for (JavaParser.VariableDeclaratorContext cd: ctx.variableDeclarators().variableDeclarator()) {
-                objectMap.put(cd.variableDeclaratorId().identifier().getText(), "null");
+                currentObjectMap.put(cd.variableDeclaratorId().identifier().getText(), "null");
             }
         }
 
@@ -551,6 +557,8 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     public Class visitBlockStatement(JavaParser.BlockStatementContext ctx) {
         if (ctx.statement() != null) {
             ctx.statement().accept(this);
+        } else if (ctx.localVariableDeclaration() != null) {
+            ctx.localVariableDeclaration().accept(this);
         }
         return null;
     }
@@ -565,29 +573,69 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
             ctx.statementExpression.accept(this);
         } else if (ctx.parExpression() != null) {
             ctx.parExpression().expression().accept(this); // (x > 2);
-            ctx.statement(0).accept(this);
-            ctx.statement(1).accept(this);
         }
-        // TODO: Check if assignments are check (seems like it)
-//        else if (ctx.expression().size() > 0) { // w = null;
-//            if (ctx.expression(0).ASSIGN() != null) {
-//                ctx.expression(0).expression(0).accept(this);
-//                ctx.expression(0).expression(1).accept(this);
-//            }
-//            System.out.println("IN HERE!!!!!!!!!!!!!!!!!!!!!1");
-//        }
         if (ctx.IF() != null) { // IF
+            /*
+            // original: i = 0          stack = [0]
+            if () { // parentI = 0, currentI = 1            stack = [0, 1]
+
+            } else if () {  // parentI = 0; currentI = 2    stack = [0, 2]
+                if () {     // parentI = 2; currentI = 3    stack = [0, 2, 3]
+
+                } else {    // parentI = 2; currentI = 4;   stack = [0, 2, 4]
+                    if () { // parentI = 4; currentI = 5;   stack = [0, 2, 4, 5]
+
+                    }                                       stack = [0, 2, 4]
+                }                                           stack = [0, 2]
+                x = 2                                       stack = [0, 2]
+            } else {                                        stack = [0, 6]
+
+            }
+             */
+
+            /*
+            if () {
+                if () {
+
+                }
+            } else {
+
+            }
+
+             */
+
+
+            // index 0 = original
+            // index 1 = if
+                    // nested if:  int i = 1
+            // index 2 = else
             ctx.parExpression().expression().accept(this);
             if (enterIF) {
+                // Make copy of objectMap for IF branches
+                HashMap<String, String> copyObjectMap = new HashMap<>();
+                copyObjectMap.putAll(getCurrentObjectMap());
+                objectMapList.add(copyObjectMap);
+                idxStack.push(currentIdxObjectMapList);
+                currentIdxObjectMapList++;
                 ctx.statement(0).accept(this);
                 enterIF = false;
+                idxStack.pop();
             }
         }
-        if (ctx.ELSE() != null) { // IF
+        if (ctx.ELSE() != null && ctx.statement(1).IF() != null) { // ELSE IF
+            ctx.statement(1).accept(this);
+        } else if (ctx.ELSE() != null) { // IF
             ctx.parExpression().expression().accept(this);
             if (enterELSE) {
+                // Make copy of objectMap for IF branches
+                HashMap<String, String> copyObjectMap = new HashMap<>();
+                copyObjectMap.putAll(getCurrentObjectMap());
+                objectMapList.add(copyObjectMap);
+                idxStack.push(currentIdxObjectMapList);
+                currentIdxObjectMapList++;
                 ctx.statement(1).accept(this);
                 enterELSE = false;
+                idxStack.pop();
             }
         }
         if (ctx.FOR() != null) { // FOR
@@ -609,10 +657,21 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         JavaParser.ExpressionContext lhs = ctx.expression(0);  // w
         JavaParser.ExpressionContext rhs = ctx.expression(1);  // 1 + 2 + x + y
 
+        HashMap<String, String> currentObjectMap = objectMapList.get(idxStack.peek());
+
         if (ctx.ASSIGN() != null) {
+            // Handle w = null
+            if (rhs.primary() != null && rhs.primary().literal() != null &&
+                    rhs.primary().literal().NULL_LITERAL() != null) {
+                currentObjectMap.put(lhs.primary().identifier().getText(), "null");
+                return null;
+            }
+            // TODO: Need to do assignments (a = 1)
+            if (currentObjectMap.containsKey(lhs.primary().identifier().getText())) {
+                
+            }
             if (lhs.primary() != null) {
                 lhs.primary().accept(this);
-
             } else {
                 lhs.expression(0).accept(this);
                 lhs.expression(1).accept(this);
@@ -628,11 +687,11 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
             String lhsText = lhs.getText().trim();
             String rhsText = rhs.getText().trim();
             if (lhsText.equalsIgnoreCase("null")) {
-                if (objectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
+                if (currentObjectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
                     enterIF = true;
                     enterELSE = false;
                 }
-            } else if (rhsText.equalsIgnoreCase("null") && objectMap.get(lhs.getText()).equalsIgnoreCase("null")) {
+            } else if (rhsText.equalsIgnoreCase("null") && currentObjectMap.get(lhs.getText()).equalsIgnoreCase("null")) {
                     enterIF = true;
                     enterELSE = false;
 
@@ -650,11 +709,11 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         } else if (ctx.NOTEQUAL() != null) { // if (x != null)
             String lhsText = lhs.getText().trim();
             String rhsText = rhs.getText().trim();
-            if (lhsText.equalsIgnoreCase("null") && !objectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
+            if (lhsText.equalsIgnoreCase("null") && !currentObjectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
                 enterIF = true;
                 enterELSE = false;
 
-            } else if (rhsText.equalsIgnoreCase("null") && !objectMap.get(lhs.getText()).equalsIgnoreCase("null")) {
+            } else if (rhsText.equalsIgnoreCase("null") && !currentObjectMap.get(lhs.getText()).equalsIgnoreCase("null")) {
                 enterIF = true;
                 enterELSE = false;
 
@@ -670,7 +729,6 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
             lhs.accept(this);
             rhs.accept(this);
         } else if (ctx.GE() != null || ctx.LE() != null || ctx.LT() != null || ctx.GT() != null || ctx.AND() != null || ctx.OR() != null) {
-            // TODO: Check the if condition for null (w > 3) when w == null
             enterIF = true;
             enterELSE = true;
             // Check the if condition for null pointers
@@ -734,7 +792,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 //                objectMap.put(varName, value);
 //            }
 //        } else if (ctx.EQUAL() != null) { // if (x == null) {...}
-//            if (value == "null" || objectMap.get(value) == "null") {
+//            if (value == "null" || 1(value) == "null") {
 //                if (objectMap.get(varName) == "null") {
 //                    // go into this branch of if only
 //                    JavaParser.StatementContext parentIf = (JavaParser.StatementContext) ctx.getParent().getParent();
@@ -813,8 +871,9 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     public String getValueFromPrimary(JavaParser.PrimaryContext ctx) {
         String varName = ctx.identifier().getText();
         String value;
-        if (isAssignmentDeclared(objectMap, varName)) { // declared variable
-            value = objectMap.get(varName);
+        HashMap<String, String> currentObjectMap = getCurrentObjectMap();
+        if (isAssignmentDeclared(currentObjectMap, varName)) { // declared variable
+            value = currentObjectMap.get(varName);
             if (value.equalsIgnoreCase("null")) {
                 System.out.println("Variable " + varName + " at line " + ctx.start.getLine() + " may cause a null pointer exception."); //TODO: pass in ctx to add line num
             }
@@ -825,4 +884,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         return value;
     }
 
+    private HashMap<String, String> getCurrentObjectMap() {
+        return objectMapList.get(idxStack.peek());
+    }
 }
