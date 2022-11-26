@@ -28,7 +28,13 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     // it's an object because an object's fields can be either a primitive or an object (which means it has to be a HashMap as we need to keep track of its values as well)
     private HashMap<String, String> objectMap = new HashMap<>(); //where object = HashMap<String, String> or String
 
+    // set of local variable names that were instantiated inside a loop that need to be removed from objectMap after the loop ends
+    private HashMap<Integer, HashSet<String>> loopLocalVariables = new HashMap<>();
+
     private boolean enterBranch = false;
+
+    // tracks the depth of loops to help track local variables inside nested for loops
+    private int loopDepth = 0;
 
     //TODO: program complains when I try to return CompilationUnit instead of Node and idk why cause that's how we/TinyVars did it before
     public CompilationUnit visitCompilationUnit(JavaParser.CompilationUnitContext ctx) {
@@ -517,13 +523,14 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
         for (JavaParser.BlockStatementContext cd: ctx.methodBody().block().blockStatement()) {
             // local variable declarations
-            if (cd.localVariableDeclaration() != null) {
-                cd.localVariableDeclaration().accept(this);
-            }
-            // assigning values
-            else if (cd.statement() != null) {
-               cd.statement().accept(this);
-            }
+//            if (cd.localVariableDeclaration() != null) {
+//                cd.localVariableDeclaration().accept(this);
+//            }
+//            // assigning values
+//            else if (cd.statement() != null) {
+//               cd.statement().accept(this);
+//            }
+            cd.accept(this);
         }
         // loop over blockStatements
             // check if localVariableDeclaration or Statement
@@ -549,6 +556,19 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         return null;
     }
 
+    public Class visitBlockStatement(JavaParser.BlockStatementContext ctx) {
+        // local variable declarations
+        if (ctx.localVariableDeclaration() != null) {
+            ctx.localVariableDeclaration().accept(this);
+        }
+        // assigning values
+        else if (ctx.statement() != null) {
+            ctx.statement().accept(this);
+        }
+
+        return null;
+    }
+
     public Class visitLocalVariableDeclaration(JavaParser.LocalVariableDeclarationContext ctx) {
        int i = ctx.variableDeclarators().variableDeclarator().size() - 1;
        if (ctx.variableDeclarators().variableDeclarator(i).variableInitializer() != null) {
@@ -558,6 +578,16 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
            String value = "not-null";
            for (JavaParser.VariableDeclaratorContext cd: ctx.variableDeclarators().variableDeclarator()) {
                objectMap.put(cd.variableDeclaratorId().identifier().getText(), value);
+
+               // if loopDepth > 0, then we are inside a for loop.
+               // add any local variables instantiated inside the loop to loopLocalVariables to be removed from objectMap after the loop is finished
+               if (loopDepth > 0) {
+                   if (!loopLocalVariables.containsKey(loopDepth)) {
+                       loopLocalVariables.put(loopDepth, new HashSet<>(Arrays.asList(cd.variableDeclaratorId().identifier().getText())));
+                   } else {
+                       loopLocalVariables.get(loopDepth).add(cd.variableDeclaratorId().identifier().getText());
+                   }
+               }
            }
        } else { // no variableInitializer
            for (JavaParser.VariableDeclaratorContext cd: ctx.variableDeclarators().variableDeclarator()) {
@@ -570,7 +600,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
     // statements can have expression or parExpression (if/for) AND statement
     public Class visitStatement(JavaParser.StatementContext ctx) {
-        if (ctx.parExpression() == null) {
+        if (ctx.parExpression() == null && ctx.FOR() == null) {
             ctx.statementExpression.accept(this);
         } else if (ctx.IF() != null) { // IF
             ctx.parExpression().expression().accept(this);
@@ -578,9 +608,40 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                 ctx.statement(0).accept(this);
             }
         } else if (ctx.FOR() != null) { // FOR
+            // visit forControl.forInit
+            // visit statement
+            // clear any local loop variables from objectMap after
+            loopDepth += 1;
+            ctx.forControl().forInit().localVariableDeclaration().accept(this);
 
+            JavaParser.BlockContext loopBlock = ctx.statement(0).block();
+
+            for (JavaParser.BlockStatementContext cd : loopBlock.blockStatement()) {
+                cd.accept(this);
+            }
+
+            loopDepth -= 1;
+            removeLoopLocalVariables();
         }
-    return null;
+        return null;
+    }
+
+
+    // finds the set of variables in loopLocalVariables map at the current depth of loop level (size of the map)
+    // and removes those variables from the objectMap as they'd be out of scope after the for loop, also removes that entry from loopLocalVariables
+    private void removeLoopLocalVariables() {
+        // the loopLocalVariables contains one set of local variables for each loop depth, so the size is the current depth
+        int currentDepth = loopLocalVariables.size();
+
+        // grab the set at the current depth
+        HashSet<String> variablesToRemove = loopLocalVariables.get(currentDepth);
+
+        // and iterate through it and remove those variables from objectMap
+        for (String varName : variablesToRemove) {
+            objectMap.remove(varName);
+        }
+
+        loopLocalVariables.remove(currentDepth);
     }
 
     // expressions can have other expressions, methodCall,
