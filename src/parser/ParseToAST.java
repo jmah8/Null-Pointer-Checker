@@ -563,18 +563,31 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
             }
         } else if (ctx.parExpression() == null) {
             ctx.statementExpression.accept(this);
+        } else if (ctx.parExpression() != null) {
+            ctx.parExpression().expression().accept(this); // (x > 2);
+            ctx.statement(0).accept(this);
+            ctx.statement(1).accept(this);
         }
+        // TODO: Check if assignments are check (seems like it)
+//        else if (ctx.expression().size() > 0) { // w = null;
+//            if (ctx.expression(0).ASSIGN() != null) {
+//                ctx.expression(0).expression(0).accept(this);
+//                ctx.expression(0).expression(1).accept(this);
+//            }
+//            System.out.println("IN HERE!!!!!!!!!!!!!!!!!!!!!1");
+//        }
         if (ctx.IF() != null) { // IF
             ctx.parExpression().expression().accept(this);
             if (enterIF) {
                 ctx.statement(0).accept(this);
-                int x = 1;
+                enterIF = false;
             }
         }
         if (ctx.ELSE() != null) { // IF
             ctx.parExpression().expression().accept(this);
             if (enterELSE) {
                 ctx.statement(1).accept(this);
+                enterELSE = false;
             }
         }
         if (ctx.FOR() != null) { // FOR
@@ -631,6 +644,9 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                 enterIF = false;
                 enterELSE = true;
             }
+            // Check the if condition for null pointers
+            lhs.accept(this);
+            rhs.accept(this);
         } else if (ctx.NOTEQUAL() != null) { // if (x != null)
             String lhsText = lhs.getText().trim();
             String rhsText = rhs.getText().trim();
@@ -650,9 +666,16 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                 enterIF = false;
                 enterELSE = true;
             }
+            // Check the if condition for null pointers
+            lhs.accept(this);
+            rhs.accept(this);
         } else if (ctx.GE() != null || ctx.LE() != null || ctx.LT() != null || ctx.GT() != null || ctx.AND() != null || ctx.OR() != null) {
+            // TODO: Check the if condition for null (w > 3) when w == null
             enterIF = true;
             enterELSE = true;
+            // Check the if condition for null pointers
+            lhs.accept(this);
+            rhs.accept(this);
         }
         else {
             if (lhs.primary() != null) {
