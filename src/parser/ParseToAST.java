@@ -59,6 +59,14 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         firstAndSecondRun(ctx);
 
         thirdRun(classDeclarations);
+
+        for (int i = 0; i < objectMapList.size(); i++) {
+            System.out.println("{");
+            for (String key : objectMapList.get(i).keySet()) {
+                System.out.println("    " + key + " : " + objectMapList.get(i).get(key));
+            }
+            System.out.println("}");
+        }
         int y = 2;
         return compilationUnit;
 
@@ -633,41 +641,43 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
             // index 1 = if
             // nested if:  int i = 1
             // index 2 = else
+            // TODO: Do Pessimistic by only holding values that are assigned in both branches???
+            // TODO: How to handle int a = 1; then in sep if a = 1; (Prob null)
             if (enterIF) {
                 ctx.parExpression().expression().accept(this);
+                boolean currentEnterIf = enterIF;
+                boolean currentEnterElse = enterELSE;
                 if (enterIF) {
-                    // Make copy of objectMap for IF branches
+                    // Make copy of parent's objectMap for IF branches
                     HashMap<String, String> copyObjectMap = new HashMap<>();
                     copyObjectMap.putAll(getCurrentObjectMap());
                     objectMapList.add(copyObjectMap);
                     idxStack.push(currentIdxObjectMapList);
                     currentIdxObjectMapList++;
                     ctx.statement(0).accept(this);
-                    enterIF = false;
                     int currIdx = idxStack.pop();
-                    if (ctx.ELSE() == null) {
+                    if (ctx.ELSE() == null || !currentEnterElse) { // Merge if only IF or not going to ELSE branch
                         mergeWithParentMap(currIdx);  //merge to parent
                     }
                 }
+//                enterIF = currentEnterIf;
+                enterIF = currentEnterElse; // For ELSE IF TODO: Check if this is correct
+                enterELSE = currentEnterElse;
             }
         }
-        if (ctx.ELSE() != null && ctx.statement(0).IF() != null) { // ELSE IF
-            ctx.statement(0).accept(this);
+        if (ctx.ELSE() != null && ctx.statement(1).IF() != null) { // ELSE IF
+            ctx.statement(1).accept(this);
         } else if (ctx.ELSE() != null) { // IF
             if (enterELSE) {
-                ctx.parExpression().expression().accept(this);
-                // Make copy of objectMap for IF branches
+                // Make copy of parent's objectMap for ELSE branches
                 HashMap<String, String> copyObjectMap = new HashMap<>();
                 copyObjectMap.putAll(getCurrentObjectMap());
                 objectMapList.add(copyObjectMap);
                 idxStack.push(currentIdxObjectMapList);
                 currentIdxObjectMapList++;
                 ctx.statement(1).accept(this);
-                enterELSE = false;
                 int currIdx = idxStack.pop();
-                if (ctx.ELSE() == null) {
-                    mergeWithParentMap(currIdx);  //merge to parent
-                }
+                mergeWithParentMap(currIdx);  //merge to parent
             }
         }
         if (ctx.FOR() != null) { // FOR
@@ -688,21 +698,28 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         return null;
     }
 
+    // Merge children's objectMap with parents objectMap.
+    // Know parent idx is top of stack.
+    // Child idx is currIdx (only the last IF/ELSE in control flow).
+    // Therefore from parentIdx + 1 to currIdx = all of parent's children
     private void mergeWithParentMap(int currIdx) {
         // top of stack = parent
         int parentIdx = idxStack.peek();
-        HashMap<String, String> childMap = objectMapList.get(currIdx); // child
         HashMap<String, String> parentMap = objectMapList.get(parentIdx); // parent
-        for (String childKey : childMap.keySet()) {
-            String parentVal;
-            String childVal = childMap.get(childKey).trim();
-            if (parentMap.containsKey(childKey)) {
-                parentVal = parentMap.get(childKey).trim();
-                if (parentVal.equalsIgnoreCase("null") || childVal.equalsIgnoreCase("null")) {
-                    parentMap.put(childKey, "null");
+        for (int i = parentIdx + 1; i < currIdx + 1; i++) {
+            HashMap<String, String> childMap = objectMapList.get(i); // child
+            for (String childKey : childMap.keySet()) {
+                String parentVal;
+                String childVal = childMap.get(childKey).trim();
+                if (parentMap.containsKey(childKey)) {
+                    parentVal = parentMap.get(childKey).trim();
+                    if (parentVal.equalsIgnoreCase("null") || childVal.equalsIgnoreCase("null")) {
+                        parentMap.put(childKey, "null");
+                    }
+                } else {
+                    // Do nothing as we are being pessimistic
+//                    parentMap.put(childKey, childVal); // childMap has key not in parentMap --> add to parentMap
                 }
-            } else { // childMap has key not in parentMap --> add to parentMap
-                parentMap.put(childKey, childVal);
             }
         }
     }
@@ -731,16 +748,12 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
     // --> if have expression, keep visit expression
     // second expression - check if has expression or has primary
     public Class visitExpression(JavaParser.ExpressionContext ctx) {
-        boolean localEnterIF = enterIF;
-        boolean localEnterELSE = enterELSE;
         if (ctx.primary() != null) {
             ctx.primary().accept(this);
             return null;
         }
         JavaParser.ExpressionContext lhs = ctx.expression(0);  // w
         JavaParser.ExpressionContext rhs = ctx.expression(1);  // 1 + 2 + x + y
-
-//        HashMap<String, String> currentObjectMap = objectMapList.get(idxStack.peek());
 
         HashMap<String, String> currentObjectMap = getCurrentObjectMap();
 
@@ -753,6 +766,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
             }
             if (lhs.primary() != null) {
                 isLHS = true;
+                isNull = "not-null";
                 lhs.primary().accept(this);
                 isLHS = false;
             } else {
@@ -760,6 +774,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                 lhs.expression(1).accept(this);
             }
             if (rhs.primary() != null) {
+                // TODO: Fix bug here causing assignment be null when it isn't
                 rhs.primary().accept(this); // no more expressions on RHS
             } else {
                 rhs.expression(0).accept(this);
@@ -770,75 +785,49 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         else if (ctx.EQUAL() != null) { // if (x == null) {...}
             String lhsText = lhs.getText().trim();
             String rhsText = rhs.getText().trim();
-            if (lhsText.equalsIgnoreCase("null")) {
-                if (currentObjectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
+            if (lhsText.equalsIgnoreCase("null") && currentObjectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
                     enterIF = true;
                     enterELSE = false;
-                    localEnterIF = enterIF;
-                    localEnterELSE = enterELSE;
-                }
             } else if (rhsText.equalsIgnoreCase("null") && currentObjectMap.get(lhs.getText()).equalsIgnoreCase("null")) {
                 enterIF = true;
                 enterELSE = false;
-                localEnterIF = enterIF;
-                localEnterELSE = enterELSE;
             } else if (!lhsText.equalsIgnoreCase("null") && !rhsText.equalsIgnoreCase("null")) { // if (x == 2)
                 enterIF = true;
                 enterELSE = true;
-                localEnterIF = enterIF;
-                localEnterELSE = enterELSE;
             }
             else { // x != null, but condition is x == null
                 enterIF = false;
                 enterELSE = true;
-                localEnterIF = enterIF;
-                localEnterELSE = enterELSE;
             }
             // Check the if condition for null pointers
             lhs.accept(this);
             rhs.accept(this);
-            enterIF = localEnterIF;
-            enterELSE = localEnterELSE;
         } else if (ctx.NOTEQUAL() != null) { // if (x != null)
             String lhsText = lhs.getText().trim();
             String rhsText = rhs.getText().trim();
             if (lhsText.equalsIgnoreCase("null") && !currentObjectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
                 enterIF = true;
                 enterELSE = false;
-                localEnterIF = enterIF;
-                localEnterELSE = enterELSE;
             } else if (rhsText.equalsIgnoreCase("null") && !currentObjectMap.get(lhs.getText()).equalsIgnoreCase("null")) {
                 enterIF = true;
                 enterELSE = false;
-                localEnterIF = enterIF;
-                localEnterELSE = enterELSE;
             } else if (!lhsText.equalsIgnoreCase("null") && !rhsText.equalsIgnoreCase("null")) { // if (x != 2)
                 enterIF = true;
                 enterELSE = true;
-                localEnterIF = enterIF;
-                localEnterELSE = enterELSE;
             } else { // x == null, but condition is x != null
                 enterIF = false;
                 enterELSE = true;
-                localEnterIF = enterIF;
-                localEnterELSE = enterELSE;
             }
             // Check the if condition for null pointers
             lhs.accept(this);
             rhs.accept(this);
-            enterIF = localEnterIF;
-            enterELSE = localEnterELSE;
 //        } else if (ctx.GE() != null || ctx.LE() != null || ctx.LT() != null || ctx.GT() != null || ctx.AND() != null || ctx.OR() != null) {
         } else if (ctx.ADD() == null && ctx.DIV() == null && ctx.MUL() == null && ctx.SUB() == null && ctx.MOD() == null) {
             enterIF = true;
             enterELSE = true;
-            localEnterIF = enterIF;
-            localEnterELSE = enterELSE;
             // Check the if condition for null pointers
             lhs.accept(this);
             rhs.accept(this);
-            enterIF = localEnterIF;
-            enterELSE = localEnterELSE;
         }
         else {
             if (lhs.primary() != null) {
