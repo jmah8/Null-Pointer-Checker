@@ -538,15 +538,9 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         }
 
         for (JavaParser.BlockStatementContext cd: ctx.methodBody().block().blockStatement()) {
-            // local variable declarations
-//            if (cd.localVariableDeclaration() != null) {
-//                cd.localVariableDeclaration().accept(this);
-//            }
-//            // assigning values
-//            else if (cd.statement() != null) {
-//               cd.statement().accept(this);
-//            }
             cd.accept(this);
+            enterIF = true;
+            enterELSE = true;
         }
         return null;
     }
@@ -785,10 +779,11 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
         else if (ctx.EQUAL() != null) { // if (x == null) {...}
             String lhsText = lhs.getText().trim();
             String rhsText = rhs.getText().trim();
-            if (lhsText.equalsIgnoreCase("null") && currentObjectMap.get(rhs.getText()).equalsIgnoreCase("null")) {
+            //if var == null or var undeclared
+            if (lhsText.equalsIgnoreCase("null") && currentObjectMap.getOrDefault(rhs.getText(), "null" ).equalsIgnoreCase("null")) {
                     enterIF = true;
                     enterELSE = false;
-            } else if (rhsText.equalsIgnoreCase("null") && currentObjectMap.get(lhs.getText()).equalsIgnoreCase("null")) {
+            } else if (rhsText.equalsIgnoreCase("null") && currentObjectMap.getOrDefault(lhs.getText(), "null" ).equalsIgnoreCase("null")) {
                 enterIF = true;
                 enterELSE = false;
             } else if (!lhsText.equalsIgnoreCase("null") && !rhsText.equalsIgnoreCase("null")) { // if (x == 2)
@@ -800,6 +795,7 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                 enterELSE = true;
             }
             // Check the if condition for null pointers
+
             lhs.accept(this);
             rhs.accept(this);
         } else if (ctx.NOTEQUAL() != null) { // if (x != null)
