@@ -2,6 +2,13 @@ package ui;
 
 
 
+import org.antlr.v4.runtime.CharStreams;
+import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.TokenStream;
+import parser.JavaLexer;
+import parser.JavaParser;
+import parser.ParseToAST;
+
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,14 +20,26 @@ import java.util.Map;
 
 public class HTMLCreator {
     public static void main(String[] args) throws IOException {
+        JavaLexer lexer = new JavaLexer(CharStreams.fromFileName("input.txt"));
+        lexer.reset();
+        TokenStream tokens = new CommonTokenStream(lexer);
+        System.out.println("Done tokenizing");
+
+        JavaParser parser = new JavaParser(tokens);
+        System.out.println("Done parsing");
+
+        ParseToAST visitor = new ParseToAST();
+        System.out.println("Done visiting");
+        visitor.visitCompilationUnit((parser.compilationUnit()));
+        HashMap<Integer, String> errorLog = visitor.getLineToErrorMap();
 
         // Mock data
-        Integer[] keys = new Integer[]{5,11,22};
-        String[] values = new String[]{"first","second","third"};
-        Map<Integer,String> errorLog = new HashMap<>();
-        for (int i = 0; i < keys.length; i++) {
-            errorLog.put(keys[i], values[i]);
-        }
+//        Integer[] keys = new Integer[]{5,11,22};
+//        String[] values = new String[]{"first","second","third"};
+//        Map<Integer,String> errorLog = new HashMap<>();
+//        for (int i = 0; i < keys.length; i++) {
+//            errorLog.put(keys[i], values[i]);
+//        }
 
         // For reading line by line
         File codeFile = new File("input.txt");
