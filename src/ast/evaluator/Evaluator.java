@@ -1,25 +1,25 @@
 package ast.evaluator;
 
-import ast.BlockStatement;
-import ast.Expression;
-import ast.VariableDeclarator;
-import ast.Visitor;
-import parser.JavaParserVisitor;
+import ast.Class;
+import ast.CompilationUnit;
+import ast.Method;
+import ast.NullFinderVisitor;
 
-public class Evaluator implements Visitor<StringBuilder, String> {
+public class Evaluator implements NullFinderVisitor<StringBuilder, String> {
+
 
     @Override
-    public String visit(StringBuilder context, BlockStatement b) {
+    public String visit(StringBuilder context, CompilationUnit c) {
         return null;
     }
 
     @Override
-    public String visit(StringBuilder context, Expression e) {
+    public String visit(StringBuilder context, Class c) {
         return null;
     }
 
     @Override
-    public String visit(StringBuilder context, VariableDeclarator v) {
+    public String visit(StringBuilder context, Method m) {
         return null;
     }
 }

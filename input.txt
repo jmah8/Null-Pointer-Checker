@@ -1,12 +1,56 @@
-public class Main {
-    public static void main(String[] args) {
-        int a = 1;
-        int b;
-        if (a == 2) {
-            b = 3;
+ public class AnotherClass {
+      String x;
+      String ab;
+
+      public AnotherClass(){
+          String y;
+          x = y;
+          c = 1;
+      }
+
+      public void doSomething(String z) {
+        String a = print(x);
+        int c = 1;
+        if (x == 1) {
+            a = x;
+        } else if (x == null) {
+            x = 1;
+            if (x == 1) {
+                a = b;
+            } else {
+                a = b;
+                if (x == 1) {
+                    a = b;
+                }
+            }
+            while(x == 1) {
+               c = d;
+            }
         } else {
-            b = 4;
+            a = x;
         }
-        System.out.println(b);
-    }
-}
+        if (b == null) {
+            a = x;
+            b = a;
+            for (int i = 1; i < 2; i++) {
+                a = x;
+                if (x == null) {
+                    a = x;
+                }
+                for (int i = 1; i < 2; i++) {
+                    a = x;
+                    if (x + "hi" == 1) {
+                        a = x;
+                    } else {
+                        a = x;
+                    }
+                    while(e == null) {
+                      c = e;
+                    }
+                }
+            }
+        }
+        x = a;
+        x = c;
+      }
+  }
