@@ -412,6 +412,9 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
                                 mapToModify = parameterNamesToType;
                             } else { // we are modifying a variable that will be found in the classDefaultValueMap
                                 mapToModify = classDefaultValueMap.get(className);
+                                if (!mapToModify.containsKey(variableName)) { // Handle case where c = 1 and c is not declared
+                                    addToAllErrorsMap(expression.start.getLine(), "Variable " + variableName + " is undeclared or uninitialized and will cause a null pointer exception. ");
+                                }
                             }
                             handleAssignment(variableName, assignmentValue, mapToModify);
                         }

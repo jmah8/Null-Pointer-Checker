@@ -122,7 +122,7 @@ public class HTMLCreator {
             String currentCodeBlock = addErrorsToFile(file, lineToErrorMap);
             allCodeBlocks.append(currentCodeBlock);
         } else { // Not java file don't run checker
-            filePane.append("<li>&#128195 " + file.getName() + "</li>" + "\n");
+            filePane.append("<li>&#10067 " + file.getName() + "</li>" + "\n");
         }
     }
 
