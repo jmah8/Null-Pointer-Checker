@@ -5,6 +5,7 @@
       public AnotherClass(){
           String y;
           x = y;
+          c = 1;
       }
 
       public void doSomething(String z) {

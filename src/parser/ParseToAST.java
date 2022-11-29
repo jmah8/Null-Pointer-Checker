@@ -61,13 +61,13 @@ public class ParseToAST extends JavaParserBaseVisitor<Node> {
 
         thirdRun(classDeclarations);
 
-        for (int i = 0; i < objectMapList.size(); i++) {
-            System.out.println("{");
-            for (String key : objectMapList.get(i).keySet()) {
-                System.out.println("    " + key + " : " + objectMapList.get(i).get(key));
-            }
-            System.out.println("}");
-        }
+//        for (int i = 0; i < objectMapList.size(); i++) {
+//            System.out.println("{");
+//            for (String key : objectMapList.get(i).keySet()) {
+//                System.out.println("    " + key + " : " + objectMapList.get(i).get(key));
+//            }
+//            System.out.println("}");
+//        }
         makeLineToErrorMap();
         return compilationUnit;
     }

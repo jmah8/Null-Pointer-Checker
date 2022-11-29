@@ -4,34 +4,103 @@
     <meta charset="UTF-8">
     <title>Null Pointer Exceptions</title>
     <style>
+        .ui {
+            display: flex;
+            align-items: stretch;
+            min-height: 98vh;
+        }
+        .file-pane {
+            flex: 1;
+            padding: 2vh 5vw;
+            border: solid;
+            border-radius: 20px;
+            margin: 1vh 1vw;
+        }
+        .file-pane ul {
+            list-style-type: none;
+        }
+        .file-pane > ul {
+            padding: 0px;
+        }
+        .file-pane li {
+            white-space: pre;
+        }
+        .clickable-file:hover {
+            cursor: pointer;
+        }
+        .name {
+            text-align: center;
+        }
+        .code-block {
+            flex: 3;
+            padding: 2vh 5vw;
+            border: solid;
+            border-radius: 20px;
+            margin: 1vh 1vw;
+<!--            border-style: outset;-->
+        }
+        .code {
+            display: none;
+        }
+        .code pre {
+            white-space: pre-wrap;
+            margin: 0px;
+        }
         .error {
-            background-color: #fc5050;
+            background-color: #ff9797;
             width: 100%;
             display: inline-block;
         }
-        .code-block {
-            margin: 0vw 20vw;
-            padding: 2vw 5vw;
-            border: solid;
-            border-radius: 20px;
-<!--            border-style: outset;-->
-        }
-        .file-name {
-            text-align: center;
-            margin-top: 3px;
-        }
     </style>
+    <script>
+    function display(clickedElem) {
+      // Get value of clicked file to know which file was clicked
+      const valueClicked = clickedElem.getAttribute("value");
+
+      // Make clicked file appear
+      const listOfCodeBlocks = document.getElementsByClassName("code");
+      for (let i = 0; i < listOfCodeBlocks.length; i++) {
+        elem = listOfCodeBlocks[i];
+        if (elem.getAttribute("id") === valueClicked) {
+            elem.style.display = "block";
+        } else {
+            elem.style.display = "none";
+        }
+      }
+
+      // Make clicked file in pane be coloured and others not
+      const listOfFilesInPane = document.getElementsByClassName("clickable-file");
+      for (let i = 0; i < listOfFilesInPane.length; i++) {
+        elem = listOfFilesInPane[i];
+        if (elem.getAttribute("value") === valueClicked) {
+            elem.style.background = "DodgerBlue";
+        } else {
+            elem.style.background = "none";
+        }
+      }
+    }
+    </script>
 </head>
 <body>
+<div class="ui">
+<div class="file-pane">
+<h1>Files</h1>
+$links
+</div>
 <div class="code-block">
-<h1 class="file-name">
-$fileName
-</h1>
-<pre>
-<code>
+
+<!--<div class="code" id="$fileName">-->
+<!--<h1 class="name">-->
+<!--$fileName-->
+<!--</h1>-->
+<!--<pre>-->
+<!--<code>-->
 $code
-</code>
-</pre>
+<!--</code>-->
+<!--</pre>-->
+<!--</div>-->
+
+</div>
 </div>
 </body>
 </html>

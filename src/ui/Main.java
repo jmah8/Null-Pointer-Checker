@@ -23,6 +23,5 @@ public class Main {
         System.out.println("Done visiting");
         visitor.visitCompilationUnit((parser.compilationUnit()));
         visitor.getLineToErrorMap();
-        int x =2;
     }
 }
