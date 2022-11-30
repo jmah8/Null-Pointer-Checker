@@ -1,5 +1,6 @@
 ## How to run the program
-Run the HTMLCreator.java file which will prompt for a directory/file to analyze in the command line.
+First generate the ANTLR recognizer on the src/parser/JavaParser.g4 and src/parser/JavaLexer.g4 files. 
+Then run the Main.java file which will prompt for a directory/file to analyze in the command line.
 If the directory/file is in the Project2Group20 folder like in the example below you can just put the name of the file or directory (SomeProject).
 ```
 Project2Group20/
