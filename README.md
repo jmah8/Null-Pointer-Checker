@@ -5,13 +5,13 @@ If the directory/file is in the Project2Group20 folder like in the example below
 Project2Group20/
 ├─ src/
 ...
-├─ SomeProject/
+└─ SomeProject/
 ```
 If the directory/file is in another location you need to specify the full path to it (/home/someDir/SomeProject).
 ```aidl
 home/
-├─ someDir/
-    ├─ SomeProject/
+└─ someDir/
+    └─ SomeProject/
 ```
 It will then output an output.html file that you can open with a web browser to see the results of the analysis.
 
