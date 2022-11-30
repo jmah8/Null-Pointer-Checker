@@ -21,7 +21,7 @@ Core Java functionalities:
 
 -   Class objects
 
--   Methods 
+-   Methods
 
 -   Basic statements:
     - Variable Declarations/Initializations
