@@ -1,14 +1,14 @@
 ## How to run the program
 Run the HTMLCreator.java file which will prompt for a directory/file to analyze in the command line.
 If the directory/file is in the Project2Group20 folder like in the example below you can just put the name of the file or directory (SomeProject).
-```aidl
+```
 Project2Group20/
 ├─ src/
 ...
 └─ SomeProject/
 ```
 If the directory/file is in another location you need to specify the full path to it (/home/someDir/SomeProject).
-```aidl
+```
 home/
 └─ someDir/
     └─ SomeProject/
